@@ -178,67 +178,36 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final activeColor = _activeColor();
+    final labelStyle = theme.textTheme.titleSmall?.copyWith(
+      color: colors.primary,
+    );
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 16, 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    widget.title,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(null),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Container(
-                height: 90,
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 372,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                height: 88,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
                   color: _mode == AssColorMode.solid ? _color0 : null,
                   gradient: _mode == AssColorMode.solid
                       ? null
                       : _previewGradient(),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    width: 1.5,
-                  ),
+                  border: Border.all(color: colors.outlineVariant),
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: SegmentedButton<AssColorMode>(
-                style: SegmentedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
+              const SizedBox(height: 20),
+              SegmentedButton<AssColorMode>(
+                showSelectedIcon: false,
                 segments: [
                   ButtonSegment(
                     value: AssColorMode.solid,
@@ -282,235 +251,176 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
                   });
                 },
               ),
-            ),
-            const SizedBox(height: 16),
-            if (_mode != AssColorMode.solid)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Slider(
-                            value: _stops[_activeEndpoint].position,
-                            onChanged: (value) => setState(() {
-                              final active = _stops[_activeEndpoint];
-                              final updated = AssColorStop(
-                                position: value,
-                                color: active.color,
-                              );
-                              _stops[_activeEndpoint] = updated;
-                              _syncEndpointColors();
-                              _activeEndpoint = _stops.indexOf(updated);
-                            }),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 54,
-                          child: Text(
-                            '${(_stops[_activeEndpoint].position * 100).round()}%',
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(
-                      height: 68,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _stops.length + 2,
-                        separatorBuilder: (_, _) => const SizedBox(width: 6),
-                        itemBuilder: (context, index) {
-                          if (index < _stops.length) {
-                            final stop = _stops[index];
-                            return _buildCompactStop(
-                              position: stop.position,
-                              color: stop.color,
-                              isActive: _activeEndpoint == index,
-                              onTap: () => setState(() {
-                                _activeEndpoint = index;
-                                _hexController.text = _colorToHex(
-                                  _activeColor(),
-                                );
-                              }),
-                            );
-                          }
-                          if (index == _stops.length) {
-                            return _buildStopAction(
-                              icon: Icons.add,
-                              onPressed: _addStop,
-                            );
-                          }
-                          return _buildStopAction(
-                            icon: Icons.remove,
-                            onPressed: _stops.length > 2
-                                ? _removeActiveStop
-                                : null,
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            if (_mode != AssColorMode.solid) const SizedBox(height: 20),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      context.l10n.hexColorCode,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _hexController,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                          RegExp(r'[0-9a-fA-F]'),
-                        ),
-                        LengthLimitingTextInputFormatter(6),
-                      ],
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.tag),
-                        suffixIcon: Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: IconButton(
-                            onPressed: _showVisualColorPicker,
-                            icon: const Icon(Icons.palette_outlined),
-                            tooltip: context.l10n.chooseColor,
-                          ),
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        filled: true,
-                      ),
-                      onChanged: _onHexChanged,
-                    ),
-                    const SizedBox(height: 24),
-                    if (widget.suggestedPresets.isNotEmpty) ...[
-                      Text(
-                        context.l10n.preset,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: widget.suggestedPresets
-                            .map(
-                              (preset) => _buildColorCircle(
-                                preset,
-                                activeColor == preset,
-                              ),
-                            )
-                            .toList(),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(null),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 12,
-                      ),
-                    ),
-                    child: Text(context.l10n.cancel),
-                  ),
-                  const SizedBox(width: 12),
-                  FilledButton(
-                    onPressed: () {
-                      Navigator.of(context).pop(
-                        _mode == AssColorMode.solid
-                            ? AssColorValue.solid(_color0)
-                            : AssColorValue.withStops(
-                                mode: _mode,
-                                stops: _stops,
-                              ),
+              if (_mode != AssColorMode.solid) ...[
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 64,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _stops.length + 2,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      if (index < _stops.length) {
+                        final stop = _stops[index];
+                        return _buildCompactStop(
+                          position: stop.position,
+                          color: stop.color,
+                          isActive: _activeEndpoint == index,
+                          onTap: () => setState(() {
+                            _activeEndpoint = index;
+                            _hexController.text = _colorToHex(_activeColor());
+                          }),
+                        );
+                      }
+                      if (index == _stops.length) {
+                        return _buildStopAction(
+                          icon: Icons.add,
+                          onPressed: _addStop,
+                        );
+                      }
+                      return _buildStopAction(
+                        icon: Icons.remove,
+                        onPressed: _stops.length > 2 ? _removeActiveStop : null,
                       );
                     },
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 32,
-                        vertical: 12,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Slider(
+                        value: _stops[_activeEndpoint].position,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        onChanged: (value) => setState(() {
+                          final active = _stops[_activeEndpoint];
+                          final updated = AssColorStop(
+                            position: value,
+                            color: active.color,
+                          );
+                          _stops[_activeEndpoint] = updated;
+                          _syncEndpointColors();
+                          _activeEndpoint = _stops.indexOf(updated);
+                        }),
                       ),
                     ),
-                    child: Text(context.l10n.apply),
-                  ),
+                    SizedBox(
+                      width: 52,
+                      child: Text(
+                        '${(_stops[_activeEndpoint].position * 100).round()}%',
+                        textAlign: TextAlign.end,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: colors.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 20),
+              Text(context.l10n.hexColorCode, style: labelStyle),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _hexController,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9a-fA-F]')),
+                  LengthLimitingTextInputFormatter(6),
                 ],
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.tag),
+                  suffixIcon: IconButton(
+                    onPressed: _showVisualColorPicker,
+                    icon: const Icon(Icons.palette_outlined),
+                    tooltip: context.l10n.chooseColor,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onChanged: _onHexChanged,
               ),
-            ),
-          ],
+              if (widget.suggestedPresets.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text(context.l10n.preset, style: labelStyle),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final preset in widget.suggestedPresets)
+                      _buildColorCircle(preset, activeColor == preset),
+                  ],
+                ),
+              ],
+            ],
+          ),
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: Text(context.l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: () {
+            Navigator.of(context).pop(
+              _mode == AssColorMode.solid
+                  ? AssColorValue.solid(_color0)
+                  : AssColorValue.withStops(mode: _mode, stops: _stops),
+            );
+          },
+          child: Text(context.l10n.apply),
+        ),
+      ],
     );
   }
 
+  /// A gradient stop: its swatch and position. The selected stop gets the
+  /// secondary-container fill used for selection elsewhere in the app.
   Widget _buildCompactStop({
     required double position,
     required Color color,
     required bool isActive,
     required VoidCallback onTap,
   }) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        width: 48,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          color: isActive ? theme.colorScheme.primaryContainer : null,
-          border: Border.all(
-            color: isActive ? theme.colorScheme.primary : Colors.transparent,
-            width: 2,
-          ),
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: isActive ? colors.secondaryContainer : Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: isActive ? colors.secondaryContainer : colors.outlineVariant,
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(color: Colors.white54),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 52,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: colors.outline),
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '${(position * 100).round()}%',
-              style: TextStyle(
-                fontSize: 11,
-                height: 1,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-                color: isActive ? theme.colorScheme.onPrimaryContainer : null,
+              const SizedBox(height: 4),
+              Text(
+                '${(position * 100).round()}%',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: isActive
+                      ? colors.onSecondaryContainer
+                      : colors.onSurfaceVariant,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -520,47 +430,38 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
     required IconData icon,
     required VoidCallback? onPressed,
   }) {
-    return SizedBox(
-      width: 42,
-      child: IconButton.filledTonal(
-        onPressed: onPressed,
-        icon: Icon(icon, size: 20),
-      ),
+    return Center(
+      child: IconButton.filledTonal(onPressed: onPressed, icon: Icon(icon)),
     );
   }
 
   Widget _buildColorCircle(Color color, bool isActive) {
-    return GestureDetector(
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
       onTap: () => _onColorChanged(color),
+      customBorder: const CircleBorder(),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        width: 48,
-        height: 48,
+        duration: const Duration(milliseconds: 150),
+        width: 44,
+        height: 44,
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(
-            color: isActive ? Colors.white : Colors.transparent,
+            color: isActive ? colors.primary : Colors.transparent,
             width: 2,
           ),
-          boxShadow: [
-            if (isActive)
-              BoxShadow(
-                color: color.withValues(alpha: 0.6),
-                blurRadius: 12,
-                spreadRadius: 2,
-              ),
-          ],
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: color,
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white24),
+            border: Border.all(color: colors.outlineVariant),
           ),
           child: isActive
               ? Icon(
                   Icons.check,
+                  size: 20,
                   color: color.computeLuminance() > 0.5
                       ? Colors.black87
                       : Colors.white,
@@ -617,25 +518,22 @@ class _VisualColorPickerDialogState extends State<_VisualColorPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final dialogWidth = min(360.0, MediaQuery.sizeOf(context).width - 48);
-    final pickerSize = dialogWidth - 48;
+    final colors = Theme.of(context).colorScheme;
+    // Content width inside the dialog's 24 px side padding.
+    final pickerSize = min(312.0, MediaQuery.sizeOf(context).width - 96);
     final color = _hsvColor.toColor();
 
-    return Dialog(
-      child: SizedBox(
-        width: dialogWidth,
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                context.l10n.chooseColor,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 20),
-              GestureDetector(
+    return AlertDialog(
+      title: Text(context.l10n.chooseColor),
+      content: SizedBox(
+        width: pickerSize,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: GestureDetector(
                 onTapDown: (details) =>
                     _updateHueSaturation(details.localPosition, pickerSize),
                 onPanStart: (details) =>
@@ -647,62 +545,54 @@ class _VisualColorPickerDialogState extends State<_VisualColorPickerDialog> {
                   painter: _HueSaturationPainter(_hsvColor),
                 ),
               ),
-              const SizedBox(height: 18),
-              GestureDetector(
-                onTapDown: (details) =>
-                    _updateValue(details.localPosition, pickerSize),
-                onPanStart: (details) =>
-                    _updateValue(details.localPosition, pickerSize),
-                onPanUpdate: (details) =>
-                    _updateValue(details.localPosition, pickerSize),
-                child: CustomPaint(
-                  size: Size(pickerSize, 28),
-                  painter: _ValuePainter(_hsvColor),
+            ),
+            const SizedBox(height: 16),
+            GestureDetector(
+              onTapDown: (details) =>
+                  _updateValue(details.localPosition, pickerSize),
+              onPanStart: (details) =>
+                  _updateValue(details.localPosition, pickerSize),
+              onPanUpdate: (details) =>
+                  _updateValue(details.localPosition, pickerSize),
+              child: CustomPaint(
+                size: Size(pickerSize, 28),
+                painter: _ValuePainter(_hsvColor),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.outlineVariant),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    '#${_hexValue(color)}',
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 16,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(context.l10n.cancel),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: () => Navigator.of(context).pop(color),
-                    child: Text(context.l10n.apply),
-                  ),
-                ],
-              ),
-            ],
-          ),
+                const SizedBox(width: 12),
+                Text(
+                  '#${_hexValue(color)}',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleMedium?.copyWith(fontFamily: 'monospace'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(color),
+          child: Text(context.l10n.apply),
+        ),
+      ],
     );
   }
 }

@@ -132,9 +132,6 @@ class _TypographySettingsDialogState extends State<_TypographySettingsDialog> {
 
   double get _automaticSingerAvatarSize => (_fontSize * 0.6).roundToDouble();
 
-  String _automaticLabel(double value) =>
-      context.l10n.automaticPixels(value.toInt());
-
   void _updateSettings(VoidCallback update) {
     setState(update);
     _schedulePreview();
@@ -296,228 +293,147 @@ class _TypographySettingsDialogState extends State<_TypographySettingsDialog> {
     return AlertDialog(
       title: Text(context.l10n.textStyle),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620),
         child: SizedBox(
           width: double.maxFinite,
           height: dialogHeight,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Text(
-                    context.l10n.preview,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.restore),
-                    tooltip: context.l10n.resetDefaults,
-                    onPressed: _resetToDefaults,
-                  ),
-                  IconButton(
-                    icon: Icon(
-                      _showSingerAvatarInPreview
-                          ? Icons.account_circle
-                          : Icons.account_circle_outlined,
-                    ),
-                    tooltip: context.l10n.showSingerIcon,
-                    onPressed: () => _updateSettings(
-                      () => _showSingerAvatarInPreview =
-                          !_showSingerAvatarInPreview,
-                    ),
-                  ),
-                ],
+              _buildPreview(),
+              const SizedBox(height: 12),
+              Divider(
+                height: 1,
+                color: Theme.of(context).colorScheme.outlineVariant,
               ),
-              const SizedBox(height: 8),
-              AspectRatio(
-                aspectRatio: 16 / 4.5,
-                child: Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF101218),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white12),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (_previewImage != null)
-                        GestureDetector(
-                          onTap: _showFullPreview,
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            child: Image.memory(
-                              _previewImage!,
-                              fit: BoxFit.contain,
-                              gaplessPlayback: true,
-                            ),
-                          ),
-                        ),
-                      if (_previewImage == null && _previewError == null)
-                        const Center(child: CircularProgressIndicator()),
-                      if (_previewImage == null && _previewError != null)
-                        Center(
-                          child: Tooltip(
-                            message: _previewError!,
-                            child: const Icon(
-                              Icons.error_outline,
-                              color: Colors.redAccent,
-                              size: 32,
-                            ),
-                          ),
-                        ),
-                      if (_previewImage != null && _isRenderingPreview)
-                        const Positioned(
-                          top: 10,
-                          right: 10,
-                          child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
-                      if (_previewImage != null && _previewError != null)
-                        Positioned(
-                          top: 8,
-                          right: 8,
-                          child: Tooltip(
-                            message: _previewError!,
-                            child: const Icon(
-                              Icons.error_outline,
-                              color: Colors.redAccent,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Divider(height: 1),
-              const SizedBox(height: 8),
               Expanded(
                 child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(bottom: 16),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _buildSlider(
-                        label: context.l10n.fontSize,
-                        valueLabel: '${_fontSize.toInt()} px',
-                        value: _fontSize,
-                        min: 20,
-                        max: 200,
-                        divisions: 180,
-                        onChanged: (value) =>
-                            _updateSettings(() => _fontSize = value),
-                      ),
-                      _buildSlider(
-                        label: context.l10n.letterSpacing,
-                        valueLabel: _letterSpacingLabel,
-                        value: _letterSpacingStep.toDouble(),
-                        min: 0,
-                        max: 41,
-                        divisions: 41,
-                        onChanged: (value) => _updateSettings(
-                          () => _letterSpacingStep = value.round(),
+                      _buildGroup(context.l10n.textSettings, [
+                        _buildSlider(
+                          label: context.l10n.fontSize,
+                          valueLabel: '${_fontSize.toInt()} px',
+                          value: _fontSize,
+                          min: 20,
+                          max: 200,
+                          divisions: 180,
+                          onChanged: (value) =>
+                              _updateSettings(() => _fontSize = value),
                         ),
-                      ),
-                      _buildSlider(
-                        label: context.l10n.decorationWidth,
-                        valueLabel: '${_decorationWidth.toInt()} px',
-                        value: _decorationWidth,
-                        min: 0,
-                        max: 30,
-                        divisions: 30,
-                        onChanged: (value) =>
-                            _updateSettings(() => _decorationWidth = value),
-                      ),
-                      _buildOptionalSlider(
-                        label: context.l10n.textOutlineWidth,
-                        value: _fontOutlineWidth,
-                        automaticValue: _automaticFontOutlineWidth,
-                        min: 0,
-                        max: 30,
-                        divisions: 30,
-                        onChanged: (value) =>
-                            _updateSettings(() => _fontOutlineWidth = value),
-                      ),
-                      _buildOptionalSlider(
-                        label: context.l10n.furiganaSize,
-                        value: _rubyFontSize,
-                        automaticValue: _automaticRubyFontSize,
-                        min: 8,
-                        max: 120,
-                        divisions: 112,
-                        onChanged: (value) =>
-                            _updateSettings(() => _rubyFontSize = value),
-                      ),
-                      _buildOptionalSlider(
-                        label: context.l10n.furiganaOutlineWidth,
-                        value: _rubyOutlineWidth,
-                        automaticValue: _automaticRubyOutlineWidth,
-                        min: 0,
-                        max: 30,
-                        divisions: 30,
-                        onChanged: (value) =>
-                            _updateSettings(() => _rubyOutlineWidth = value),
-                      ),
-                      _buildOptionalSlider(
-                        label: context.l10n.furiganaTextGap,
-                        value: _rubyBaseGap,
-                        automaticValue: _automaticRubyBaseGap,
-                        min: -50,
-                        max: 150,
-                        divisions: 200,
-                        onChanged: (value) =>
-                            _updateSettings(() => _rubyBaseGap = value),
-                      ),
-                      _buildOptionalSlider(
-                        label: context.l10n.lineSpacing,
-                        value: _lineSpacing,
-                        automaticValue: _automaticLineSpacing,
-                        min: 20,
-                        max: 600,
-                        divisions: 580,
-                        onChanged: (value) =>
-                            _updateSettings(() => _lineSpacing = value),
-                      ),
-                      _buildSlider(
-                        label: context.l10n.subtitleBottomMargin,
-                        valueLabel: '${_lyricsBottomMargin.toInt()} px',
-                        value: _lyricsBottomMargin,
-                        min: 0,
-                        max: 400,
-                        divisions: 400,
-                        onChanged: (value) =>
-                            _updateSettings(() => _lyricsBottomMargin = value),
-                      ),
-                      _buildOptionalSlider(
-                        label: context.l10n.singerIconSize,
-                        value: _singerAvatarSize,
-                        automaticValue: _automaticSingerAvatarSize,
-                        min: 24,
-                        max: 160,
-                        divisions: 136,
-                        onChanged: (value) =>
-                            _updateSettings(() => _singerAvatarSize = value),
-                      ),
-                      _buildSlider(
-                        label: context.l10n.lyricsIconGap,
-                        valueLabel: '${_singerAvatarGap.toInt()} px',
-                        value: _singerAvatarGap,
-                        min: -50,
-                        max: 50,
-                        divisions: 100,
-                        onChanged: (value) =>
-                            _updateSettings(() => _singerAvatarGap = value),
-                      ),
+                        _buildSlider(
+                          label: context.l10n.letterSpacing,
+                          valueLabel: _letterSpacingLabel,
+                          value: _letterSpacingStep.toDouble(),
+                          min: 0,
+                          max: 41,
+                          divisions: 41,
+                          onChanged: (value) => _updateSettings(
+                            () => _letterSpacingStep = value.round(),
+                          ),
+                        ),
+                        _buildSlider(
+                          label: context.l10n.decorationWidth,
+                          valueLabel: '${_decorationWidth.toInt()} px',
+                          value: _decorationWidth,
+                          min: 0,
+                          max: 30,
+                          divisions: 30,
+                          onChanged: (value) =>
+                              _updateSettings(() => _decorationWidth = value),
+                        ),
+                        _buildOptionalSlider(
+                          label: context.l10n.textOutlineWidth,
+                          value: _fontOutlineWidth,
+                          automaticValue: _automaticFontOutlineWidth,
+                          min: 0,
+                          max: 30,
+                          divisions: 30,
+                          onChanged: (value) =>
+                              _updateSettings(() => _fontOutlineWidth = value),
+                        ),
+                      ]),
+                      _buildGroup(context.l10n.furiganaSection, [
+                        _buildOptionalSlider(
+                          label: context.l10n.furiganaSize,
+                          value: _rubyFontSize,
+                          automaticValue: _automaticRubyFontSize,
+                          min: 8,
+                          max: 120,
+                          divisions: 112,
+                          onChanged: (value) =>
+                              _updateSettings(() => _rubyFontSize = value),
+                        ),
+                        _buildOptionalSlider(
+                          label: context.l10n.furiganaOutlineWidth,
+                          value: _rubyOutlineWidth,
+                          automaticValue: _automaticRubyOutlineWidth,
+                          min: 0,
+                          max: 30,
+                          divisions: 30,
+                          onChanged: (value) =>
+                              _updateSettings(() => _rubyOutlineWidth = value),
+                        ),
+                        _buildOptionalSlider(
+                          label: context.l10n.furiganaTextGap,
+                          value: _rubyBaseGap,
+                          automaticValue: _automaticRubyBaseGap,
+                          min: -50,
+                          max: 150,
+                          divisions: 200,
+                          onChanged: (value) =>
+                              _updateSettings(() => _rubyBaseGap = value),
+                        ),
+                      ]),
+                      _buildGroup(context.l10n.spacingSection, [
+                        _buildOptionalSlider(
+                          label: context.l10n.lineSpacing,
+                          value: _lineSpacing,
+                          automaticValue: _automaticLineSpacing,
+                          min: 20,
+                          max: 600,
+                          divisions: 580,
+                          onChanged: (value) =>
+                              _updateSettings(() => _lineSpacing = value),
+                        ),
+                        _buildSlider(
+                          label: context.l10n.subtitleBottomMargin,
+                          valueLabel: '${_lyricsBottomMargin.toInt()} px',
+                          value: _lyricsBottomMargin,
+                          min: 0,
+                          max: 400,
+                          divisions: 400,
+                          onChanged: (value) => _updateSettings(
+                            () => _lyricsBottomMargin = value,
+                          ),
+                        ),
+                      ]),
+                      _buildGroup(context.l10n.singerIconSection, [
+                        _buildOptionalSlider(
+                          label: context.l10n.singerIconSize,
+                          value: _singerAvatarSize,
+                          automaticValue: _automaticSingerAvatarSize,
+                          min: 24,
+                          max: 160,
+                          divisions: 136,
+                          onChanged: (value) =>
+                              _updateSettings(() => _singerAvatarSize = value),
+                        ),
+                        _buildSlider(
+                          label: context.l10n.lyricsIconGap,
+                          valueLabel: '${_singerAvatarGap.toInt()} px',
+                          value: _singerAvatarGap,
+                          min: -50,
+                          max: 50,
+                          divisions: 100,
+                          onChanged: (value) =>
+                              _updateSettings(() => _singerAvatarGap = value),
+                        ),
+                      ]),
                     ],
                   ),
                 ),
@@ -527,6 +443,10 @@ class _TypographySettingsDialogState extends State<_TypographySettingsDialog> {
         ),
       ),
       actions: [
+        TextButton(
+          onPressed: _resetToDefaults,
+          child: Text(context.l10n.resetDefaults),
+        ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(context.l10n.cancel),
@@ -539,6 +459,116 @@ class _TypographySettingsDialogState extends State<_TypographySettingsDialog> {
     );
   }
 
+  TextStyle? get _groupTitleStyle {
+    final theme = Theme.of(context);
+    return theme.textTheme.titleSmall?.copyWith(
+      fontWeight: FontWeight.w600,
+      color: theme.colorScheme.primary,
+    );
+  }
+
+  /// The rendered sample, with a toggle for showing singer icons in it.
+  Widget _buildPreview() {
+    final colors = Theme.of(context).colorScheme;
+    final errorIcon = Icon(Icons.error_outline, color: colors.error);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(context.l10n.preview, style: _groupTitleStyle),
+            ),
+            IconButton(
+              isSelected: _showSingerAvatarInPreview,
+              icon: const Icon(Icons.account_circle_outlined),
+              selectedIcon: const Icon(Icons.account_circle),
+              tooltip: context.l10n.showSingerIcon,
+              onPressed: () => _updateSettings(
+                () => _showSingerAvatarInPreview = !_showSingerAvatarInPreview,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        AspectRatio(
+          aspectRatio: 16 / 4.5,
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF101218),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: colors.outlineVariant),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (_previewImage != null)
+                  GestureDetector(
+                    onTap: _showFullPreview,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: Image.memory(
+                        _previewImage!,
+                        fit: BoxFit.contain,
+                        gaplessPlayback: true,
+                      ),
+                    ),
+                  ),
+                if (_previewImage == null && _previewError == null)
+                  const Center(child: CircularProgressIndicator()),
+                if (_previewImage == null && _previewError != null)
+                  Center(
+                    child: Tooltip(
+                      message: _previewError!,
+                      child: Icon(
+                        Icons.error_outline,
+                        color: colors.error,
+                        size: 32,
+                      ),
+                    ),
+                  ),
+                if (_previewImage != null && _isRenderingPreview)
+                  const Positioned(
+                    top: 10,
+                    right: 10,
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                if (_previewImage != null && _previewError != null)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Tooltip(message: _previewError!, child: errorIcon),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// A titled group of slider rows, styled like the export page's sections.
+  Widget _buildGroup(String title, List<Widget> children) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 20, bottom: 4),
+          child: Text(title, style: _groupTitleStyle),
+        ),
+        ...children,
+      ],
+    );
+  }
+
+  /// One setting: label and current value on a line, the slider below.
+  /// [trailing] sits after the value (the "auto" chip for optional values);
+  /// a [derived] value is shown muted, since the app chose it.
   Widget _buildSlider({
     required String label,
     required String valueLabel,
@@ -547,29 +577,54 @@ class _TypographySettingsDialogState extends State<_TypographySettingsDialog> {
     required double max,
     required int divisions,
     required ValueChanged<double> onChanged,
+    Widget? trailing,
+    bool derived = false,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$label：$valueLabel',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 40,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyLarge,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                valueLabel,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: derived
+                      ? theme.colorScheme.onSurfaceVariant
+                      : theme.colorScheme.primary,
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 8), trailing],
+            ],
           ),
-          Slider(
-            value: value,
-            min: min,
-            max: max,
-            divisions: divisions,
-            label: valueLabel,
-            onChanged: onChanged,
-          ),
-        ],
-      ),
+        ),
+        Slider(
+          value: value.clamp(min, max),
+          min: min,
+          max: max,
+          divisions: divisions,
+          label: valueLabel,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          onChanged: onChanged,
+        ),
+      ],
     );
   }
 
+  /// A value that follows the font size until the user sets it. The slider
+  /// always shows the effective value; dragging it switches to a manual
+  /// value, and the "auto" chip switches back.
   Widget _buildOptionalSlider({
     required String label,
     required double? value,
@@ -579,32 +634,24 @@ class _TypographySettingsDialogState extends State<_TypographySettingsDialog> {
     required int divisions,
     required ValueChanged<double?> onChanged,
   }) {
-    final valueLabel = value == null
-        ? _automaticLabel(automaticValue)
-        : '${value.toInt()} px';
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Column(
-        children: [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              '$label：$valueLabel',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-            ),
-            value: value != null,
-            onChanged: (enabled) => onChanged(enabled ? automaticValue : null),
-          ),
-          if (value != null)
-            Slider(
-              value: value,
-              min: min,
-              max: max,
-              divisions: divisions,
-              label: value.toInt().toString(),
-              onChanged: (nextValue) => onChanged(nextValue),
-            ),
-        ],
+    final isAutomatic = value == null;
+    return _buildSlider(
+      label: label,
+      valueLabel: '${(value ?? automaticValue).toInt()} px',
+      derived: isAutomatic,
+      value: value ?? automaticValue,
+      min: min,
+      max: max,
+      divisions: divisions,
+      onChanged: onChanged,
+      trailing: FilterChip(
+        label: Text(context.l10n.automatic),
+        selected: isAutomatic,
+        visualDensity: VisualDensity.compact,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        onSelected: (automatic) => onChanged(
+          automatic ? null : automaticValue.clamp(min, max).toDouble(),
+        ),
       ),
     );
   }

@@ -1870,6 +1870,24 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'右'**
   String get alignRight;
+
+  /// No description provided for @furiganaSection.
+  ///
+  /// In ja, this message translates to:
+  /// **'振り仮名'**
+  String get furiganaSection;
+
+  /// No description provided for @spacingSection.
+  ///
+  /// In ja, this message translates to:
+  /// **'位置と間隔'**
+  String get spacingSection;
+
+  /// No description provided for @singerIconSection.
+  ///
+  /// In ja, this message translates to:
+  /// **'歌手アイコン'**
+  String get singerIconSection;
 }
 
 class _AppLocalizationsDelegate

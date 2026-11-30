@@ -52,14 +52,22 @@ class _LineAlignmentSettingsDialogState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(title, style: Theme.of(context).textTheme.titleSmall),
+        Text(
+          title,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
         const SizedBox(height: 8),
         for (var index = 0; index < alignments.length; index++) ...[
           Row(
             children: [
               SizedBox(
                 width: 68,
-                child: Text(context.l10n.lineNumber(index + 1)),
+                child: Text(
+                  context.l10n.lineNumber(index + 1),
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
               ),
               Expanded(
                 child: SegmentedButton<AssLineAlignment>(

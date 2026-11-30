@@ -65,8 +65,8 @@ class SavedColorPresetsScreen extends StatelessWidget {
                       ),
                       child: Text(
                         context.l10n.importAction,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
                           color: theme.colorScheme.primary,
                         ),
                       ),
@@ -116,8 +116,8 @@ class SavedColorPresetsScreen extends StatelessWidget {
                       ),
                       child: Text(
                         context.l10n.savedColorPresets,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
                           color: theme.colorScheme.primary,
                         ),
                       ),
@@ -130,7 +130,9 @@ class SavedColorPresetsScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(24),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.all(16),
+                        // 8 px inset so nested 16 px rows follow the card's
+                        // 24 px corner.
+                        padding: const EdgeInsets.all(8),
                         child: AnimatedBuilder(
                           animation: library,
                           builder: (context, _) {
@@ -173,7 +175,7 @@ class SavedColorPresetsScreen extends StatelessWidget {
                                   index < presets.length;
                                   index++
                                 ) ...[
-                                  if (index > 0) const SizedBox(height: 6),
+                                  if (index > 0) const SizedBox(height: 8),
                                   _buildPresetRow(context, presets[index]),
                                 ],
                               ],
@@ -219,11 +221,11 @@ class SavedColorPresetsScreen extends StatelessWidget {
     final theme = Theme.of(context);
     return Material(
       key: ValueKey('saved-color-preset-${preset.name}'),
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+      color: theme.colorScheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Row(
@@ -256,7 +258,7 @@ class SavedColorPresetsScreen extends StatelessWidget {
               IconButton(
                 onPressed: () => onDelete(preset),
                 tooltip: context.l10n.deleteColorPreset,
-                color: theme.colorScheme.error,
+                color: theme.colorScheme.onSurfaceVariant,
                 icon: const Icon(Icons.delete_outline),
               ),
             ],

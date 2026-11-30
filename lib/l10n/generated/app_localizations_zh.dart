@@ -1033,4 +1033,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get alignRight => '居右';
+
+  @override
+  String get furiganaSection => '注音';
+
+  @override
+  String get spacingSection => '位置与间距';
+
+  @override
+  String get singerIconSection => '歌手图标';
 }

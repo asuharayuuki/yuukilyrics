@@ -1034,4 +1034,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get alignRight => '右';
+
+  @override
+  String get furiganaSection => '振り仮名';
+
+  @override
+  String get spacingSection => '位置と間隔';
+
+  @override
+  String get singerIconSection => '歌手アイコン';
 }

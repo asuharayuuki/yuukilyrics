@@ -221,6 +221,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
   late final List<TextEditingController> _singerControllers;
   late final TextEditingController _defaultColorNameController;
   late TextEditingController _resolutionController;
+  final TextEditingController _widthController = TextEditingController();
   bool _isExporting = false;
   String? _previewFontFamily;
 
@@ -397,6 +398,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
   void dispose() {
     _resolutionController.removeListener(_onResolutionTextChanged);
     _resolutionController.dispose();
+    _widthController.dispose();
     widget.fontLibrary.removeListener(_handleFontLibraryChanged);
     for (var c in _singerControllers) {
       c.dispose();
@@ -429,8 +431,9 @@ class _AssExportScreenState extends State<AssExportScreen> {
             icon: const Icon(Icons.play_circle_outline),
             tooltip: context.l10n.preview,
           ),
-          const SizedBox(width: 8),
-          IconButton(
+          const SizedBox(width: 4),
+          // Export is the page's main action, so it gets the tonal emphasis.
+          IconButton.filledTonal(
             onPressed: _isExporting ? null : _showExportOptions,
             icon: _isExporting
                 ? const SizedBox(
@@ -441,7 +444,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
                 : const Icon(Icons.download),
             tooltip: context.l10n.export,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 12),
         ],
       ),
       body: LayoutBuilder(
@@ -477,9 +480,35 @@ class _AssExportScreenState extends State<AssExportScreen> {
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Layout primitives
+  //
+  // Every setting on this page is built from the same pieces so that insets,
+  // type scale and icon placement line up: a section header, a tonal card,
+  // and Material 3 list rows ([icon] title / supporting text [trailing]).
+  // Controls that need more room (sliders, text fields, menus) sit below
+  // their row, indented to the title's start edge.
+  // ---------------------------------------------------------------------------
+
+  /// Start edge of row text: 16 (row inset) + 24 (icon) + 16 (gap).
+  static const double _rowTextInset = 56;
+
+  /// End edge of row content, matching the Material 3 list item spec.
+  static const double _rowEndInset = 24;
+
+  static const double _cardRadius = 24;
+
+  /// Radius of surfaces nested in a card (card radius minus its 8 px inset).
+  static const double _innerRadius = 16;
+
+  InputDecorationTheme get _fieldDecorationTheme => InputDecorationTheme(
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+  );
+
   Widget _buildColorSection() {
     return _buildSection(
       title: context.l10n.colors,
+      contentPadding: const EdgeInsets.all(8),
       children: [
         _buildSingerColorCard(
           isDefault: true,
@@ -497,7 +526,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
           },
         ),
         for (int i = 0; i < _singerColors.length; i++) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           _buildSingerColorCard(
             isDefault: false,
             controller: _singerControllers[i],
@@ -518,40 +547,60 @@ class _AssExportScreenState extends State<AssExportScreen> {
             },
           ),
         ],
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _showSavedColorPresetsDialog,
-                icon: const Icon(Icons.palette_outlined),
-                label: Text(context.l10n.savedColorPresets),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _showCurrentSingerColorMarkdownDialog,
-                icon: const Icon(Icons.code),
-                label: Text(context.l10n.sourceCode),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              onPressed: _addSingerColor,
-              icon: const Icon(Icons.add),
-              tooltip: context.l10n.addSinger,
-              style: IconButton.styleFrom(
-                fixedSize: const Size.square(32),
-                minimumSize: const Size.square(32),
-                maximumSize: const Size.square(32),
-                padding: EdgeInsets.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-            ),
-          ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
+          child: _buildColorActions(),
         ),
       ],
+    );
+  }
+
+  /// Add / saved presets / source, as one row of equal-height buttons that
+  /// wraps onto two rows on narrow screens.
+  Widget _buildColorActions() {
+    final addButton = FilledButton.tonalIcon(
+      onPressed: _addSingerColor,
+      icon: const Icon(Icons.add),
+      label: Text(context.l10n.addSinger),
+    );
+    final presetsButton = OutlinedButton.icon(
+      onPressed: _showSavedColorPresetsDialog,
+      icon: const Icon(Icons.palette_outlined),
+      label: Text(context.l10n.savedColorPresets),
+    );
+    final sourceButton = OutlinedButton.icon(
+      onPressed: _showCurrentSingerColorMarkdownDialog,
+      icon: const Icon(Icons.code),
+      label: Text(context.l10n.sourceCode),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 520) {
+          return Row(
+            children: [
+              Expanded(child: addButton),
+              const SizedBox(width: 8),
+              Expanded(child: presetsButton),
+              const SizedBox(width: 8),
+              Expanded(child: sourceButton),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            addButton,
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(child: presetsButton),
+                const SizedBox(width: 8),
+                Expanded(child: sourceButton),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -560,25 +609,49 @@ class _AssExportScreenState extends State<AssExportScreen> {
     return _buildSection(
       title: context.l10n.textSettings,
       children: [
-        _buildFontControl(),
+        _buildSettingTile(
+          icon: Icons.font_download_outlined,
+          title: context.l10n.japaneseLyricsFont,
+          subtitle: '$_fontDisplayName · $_fontStyleName',
+          onTap: _showFontLibraryPicker,
+          trailing: widget.onManageFonts == null
+              ? null
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      onPressed: widget.onManageFonts,
+                      icon: const Icon(Icons.settings_outlined),
+                      tooltip: context.l10n.manageFonts,
+                    ),
+                    Icon(
+                      Icons.chevron_right,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+        ),
         _buildDivider(),
-        _buildActionSetting(
+        _buildSettingTile(
+          icon: Icons.abc,
           title: context.l10n.latinLyricsFont,
-          value: latinFont == null
+          subtitle: latinFont == null
               ? context.l10n.useJapaneseLyricsFont
               : '${latinFont.displayName} · ${latinFont.styleName}',
           onTap: () => _showFontLibraryPicker(latin: true),
         ),
         _buildDivider(),
         _buildSwitchSetting(
+          icon: Icons.format_bold,
           title: context.l10n.bold,
           value: _isBold,
           onChanged: (value) => setState(() => _isBold = value),
         ),
         _buildDivider(),
-        _buildActionSetting(
+        _buildSettingTile(
+          icon: Icons.format_size,
           title: context.l10n.textStyle,
-          value: context.l10n.textStyleSummary(
+          subtitle: context.l10n.textStyleSummary(
             _fontSize.toInt(),
             _letterSpacingLabel(_letterSpacingStep),
             _outlineWidth.toInt(),
@@ -587,6 +660,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
         ),
         _buildDivider(),
         _buildSliderSetting(
+          icon: Icons.blur_on,
           title: context.l10n.blur,
           valueLabel: '$_blurLevel',
           value: _blurLevel.toDouble(),
@@ -606,8 +680,18 @@ class _AssExportScreenState extends State<AssExportScreen> {
         _buildResolutionPicker(),
         _buildDivider(),
         _buildPagingPicker(),
+        if (_pagingMode == AssPagingMode.emptyLineDelimited) ...[
+          _buildDivider(),
+          _buildSettingTile(
+            icon: Icons.format_align_left,
+            title: context.l10n.lineAlignmentSettings,
+            subtitle: context.l10n.lineAlignmentSettingsDescription,
+            onTap: _showLineAlignmentSettings,
+          ),
+        ],
         _buildDivider(),
         _buildSwitchSetting(
+          icon: Icons.gradient,
           title: context.l10n.fadeLyricLines,
           value: _pageState._fadeLyricLines,
           onChanged: (value) =>
@@ -615,6 +699,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
         ),
         _buildDivider(),
         _buildSliderSetting(
+          icon: Icons.width_normal_outlined,
           title: context.l10n.horizontalMargin,
           valueLabel: '$_horizontalMargin px',
           value: _horizontalMargin.toDouble(),
@@ -626,6 +711,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
         ),
         _buildDivider(),
         _buildSliderSetting(
+          icon: Icons.timer_outlined,
           title: context.l10n.interludeCountdown,
           valueLabel: context.l10n.secondsValue(_interludeThreshold.toInt()),
           value: _interludeThreshold,
@@ -636,6 +722,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
         ),
         _buildDivider(),
         _buildSwitchSetting(
+          icon: Icons.label_outline,
           title: context.l10n.showLinePrefix,
           value: _showSingerPrefixesInAss,
           onChanged: (value) =>
@@ -648,17 +735,18 @@ class _AssExportScreenState extends State<AssExportScreen> {
   Widget _buildSection({
     required String title,
     required List<Widget> children,
+    EdgeInsetsGeometry contentPadding = const EdgeInsets.symmetric(vertical: 8),
   }) {
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 16, bottom: 8, top: 8),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Text(
             title,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
               color: theme.colorScheme.primary,
             ),
           ),
@@ -667,11 +755,12 @@ class _AssExportScreenState extends State<AssExportScreen> {
           elevation: 0,
           margin: EdgeInsets.zero,
           color: theme.colorScheme.surfaceContainerLow,
+          clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(_cardRadius),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: contentPadding,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: children,
@@ -682,97 +771,74 @@ class _AssExportScreenState extends State<AssExportScreen> {
     );
   }
 
-  Widget _buildFontControl() {
+  /// A Material 3 list row. Rows with [onTap] and no other trailing widget
+  /// get a chevron. [below] holds a control that needs the full row width.
+  Widget _buildSettingTile({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    Widget? trailing,
+    VoidCallback? onTap,
+    Widget? below,
+  }) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.l10n.japaneseLyricsFont,
-                  style: theme.textTheme.bodySmall,
-                ),
-                Text(
-                  _fontDisplayName,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _fontStyleName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+    final tile = ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: subtitle == null
+          ? null
+          : Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing:
+          trailing ??
+          (onTap == null
+              ? null
+              : Icon(
+                  Icons.chevron_right,
+                  color: theme.colorScheme.onSurfaceVariant,
+                )),
+      onTap: onTap,
+    );
+    if (below == null) return tile;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        tile,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            _rowTextInset,
+            0,
+            _rowEndInset,
+            12,
           ),
-          IconButton.filledTonal(
-            onPressed: _showFontLibraryPicker,
-            icon: const Icon(Icons.font_download_outlined),
-            tooltip: context.l10n.chooseFont,
-          ),
-          if (widget.onManageFonts != null) ...[
-            const SizedBox(width: 4),
-            IconButton(
-              onPressed: widget.onManageFonts,
-              icon: const Icon(Icons.settings_outlined),
-              tooltip: context.l10n.manageFonts,
-            ),
-          ],
-        ],
-      ),
+          child: below,
+        ),
+      ],
     );
   }
 
   Widget _buildPagingPicker() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          DropdownButtonFormField<AssPagingMode>(
-            initialValue: _pagingMode,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: context.l10n.subtitleLayout,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            items: [
-              DropdownMenuItem(
-                value: AssPagingMode.auto2Lines,
-                child: Text(context.l10n.alternatingTwoLines),
-              ),
-              DropdownMenuItem(
-                value: AssPagingMode.emptyLineDelimited,
-                child: Text(context.l10n.paragraphsByBlankLine),
-              ),
-            ],
-            onChanged: (value) {
-              if (value != null) setState(() => _pagingMode = value);
-            },
+    return _buildSettingTile(
+      icon: Icons.view_agenda_outlined,
+      title: context.l10n.subtitleLayout,
+      below: DropdownMenu<AssPagingMode>(
+        initialSelection: _pagingMode,
+        expandedInsets: EdgeInsets.zero,
+        requestFocusOnTap: false,
+        enableSearch: false,
+        inputDecorationTheme: _fieldDecorationTheme,
+        dropdownMenuEntries: [
+          DropdownMenuEntry(
+            value: AssPagingMode.auto2Lines,
+            label: context.l10n.alternatingTwoLines,
           ),
-          if (_pagingMode == AssPagingMode.emptyLineDelimited) ...[
-            const SizedBox(height: 8),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-              leading: const Icon(Icons.format_align_left),
-              title: Text(context.l10n.lineAlignmentSettings),
-              subtitle: Text(context.l10n.lineAlignmentSettingsDescription),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: _showLineAlignmentSettings,
-            ),
-          ],
+          DropdownMenuEntry(
+            value: AssPagingMode.emptyLineDelimited,
+            label: context.l10n.paragraphsByBlankLine,
+          ),
         ],
+        onSelected: (value) {
+          if (value != null) setState(() => _pagingMode = value);
+        },
       ),
     );
   }
@@ -797,100 +863,67 @@ class _AssExportScreenState extends State<AssExportScreen> {
   }
 
   Widget _buildResolutionPicker() {
-    final width = (_resolutionHeight * 16 / 9).round();
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            context.l10n.outputResolution,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth < 360;
-              final heightField = DropdownMenu<int>(
-                controller: _resolutionController,
-                label: Text(context.l10n.heightPixels),
-                expandedInsets: EdgeInsets.zero,
-                inputDecorationTheme: InputDecorationTheme(
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                dropdownMenuEntries: const [
-                  DropdownMenuEntry(value: 720, label: '720'),
-                  DropdownMenuEntry(value: 1080, label: '1080'),
-                  DropdownMenuEntry(value: 1440, label: '1440'),
-                  DropdownMenuEntry(value: 2160, label: '2160'),
-                ],
-                onSelected: (value) {
-                  if (value != null) {
-                    _resolutionController.text = value.toString();
-                  }
-                },
-              );
-              final widthField = TextField(
-                readOnly: true,
-                controller: TextEditingController(text: width.toString()),
-                decoration: InputDecoration(
-                  labelText: context.l10n.widthPixels,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              );
-              final resetButton = _baselineResolutionHeight == null
-                  ? null
-                  : IconButton.filledTonal(
-                      onPressed: () {
-                        _resolutionController.text = _baselineResolutionHeight!
-                            .toString();
-                      },
-                      icon: const Icon(Icons.restore),
-                      tooltip: context.l10n.resetSourceResolution,
-                    );
-              if (isNarrow) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    heightField,
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(child: widthField),
-                        if (resetButton != null) ...[
-                          const SizedBox(width: 8),
-                          resetButton,
-                        ],
-                      ],
-                    ),
-                  ],
-                );
+    final width = (_resolutionHeight * 16 / 9).round().toString();
+    if (_widthController.text != width) _widthController.text = width;
+    return _buildSettingTile(
+      icon: Icons.aspect_ratio,
+      title: context.l10n.outputResolution,
+      trailing: _baselineResolutionHeight == null
+          ? null
+          : IconButton(
+              onPressed: () {
+                _resolutionController.text = _baselineResolutionHeight!
+                    .toString();
+              },
+              icon: const Icon(Icons.restore),
+              tooltip: context.l10n.resetSourceResolution,
+            ),
+      below: LayoutBuilder(
+        builder: (context, constraints) {
+          final heightField = DropdownMenu<int>(
+            controller: _resolutionController,
+            label: Text(context.l10n.heightPixels),
+            expandedInsets: EdgeInsets.zero,
+            inputDecorationTheme: _fieldDecorationTheme,
+            dropdownMenuEntries: const [
+              DropdownMenuEntry(value: 720, label: '720'),
+              DropdownMenuEntry(value: 1080, label: '1080'),
+              DropdownMenuEntry(value: 1440, label: '1440'),
+              DropdownMenuEntry(value: 2160, label: '2160'),
+            ],
+            onSelected: (value) {
+              if (value != null) {
+                _resolutionController.text = value.toString();
               }
-              return Row(
-                children: [
-                  Expanded(child: heightField),
-                  const SizedBox(width: 12),
-                  Expanded(child: widthField),
-                  if (resetButton != null) ...[
-                    const SizedBox(width: 8),
-                    resetButton,
-                  ],
-                ],
-              );
             },
-          ),
-        ],
+          );
+          final widthField = TextField(
+            readOnly: true,
+            controller: _widthController,
+            decoration: InputDecoration(
+              labelText: context.l10n.widthPixels,
+            ).applyDefaults(_fieldDecorationTheme),
+          );
+          if (constraints.maxWidth < 320) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [heightField, const SizedBox(height: 12), widthField],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: heightField),
+              const SizedBox(width: 12),
+              Expanded(child: widthField),
+            ],
+          );
+        },
       ),
     );
   }
 
   Widget _buildSliderSetting({
+    required IconData icon,
     required String title,
     required String valueLabel,
     required double value,
@@ -900,114 +933,50 @@ class _AssExportScreenState extends State<AssExportScreen> {
     required ValueChanged<double> onChanged,
   }) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              Text(
-                valueLabel,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          Slider(
-            value: value,
-            min: min,
-            max: max,
-            divisions: divisions,
-            label: valueLabel,
-            onChanged: onChanged,
-          ),
-        ],
+    return _buildSettingTile(
+      icon: icon,
+      title: title,
+      trailing: Text(
+        valueLabel,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+      ),
+      below: Slider(
+        value: value,
+        min: min,
+        max: max,
+        divisions: divisions,
+        label: valueLabel,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        onChanged: onChanged,
       ),
     );
   }
 
   Widget _buildSwitchSetting({
+    required IconData icon,
     required String title,
     required bool value,
     required ValueChanged<bool> onChanged,
   }) {
     return SwitchListTile(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
+      secondary: Icon(icon),
+      title: Text(title),
       value: value,
       onChanged: onChanged,
     );
   }
 
-  Widget _buildActionSetting({
-    required String title,
-    required String value,
-    required VoidCallback onTap,
-  }) {
-    final theme = Theme.of(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.chevron_right,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
+  /// Inset to the row text so dividers group rows rather than slice the card.
   Widget _buildDivider() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Divider(
-        height: 1,
-        color: Theme.of(
-          context,
-        ).colorScheme.outlineVariant.withValues(alpha: 0.5),
-      ),
+    return Divider(
+      height: 1,
+      indent: _rowTextInset,
+      endIndent: _rowEndInset,
+      color: Theme.of(
+        context,
+      ).colorScheme.outlineVariant.withValues(alpha: 0.5),
     );
   }
 
@@ -1307,7 +1276,12 @@ class _AssExportScreenState extends State<AssExportScreen> {
                 onPressed: () => Navigator.pop(dialogContext, false),
                 child: Text(context.l10n.cancel),
               ),
+              // Destructive confirmation: the error role marks it as such.
               FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                  foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+                ),
                 onPressed: () => Navigator.pop(dialogContext, true),
                 child: Text(context.l10n.delete),
               ),
@@ -1551,8 +1525,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
             decoration: InputDecoration(
               labelText: context.l10n.colorPresetName,
               errorText: errorText,
-              border: const OutlineInputBorder(),
-            ),
+            ).applyDefaults(_fieldDecorationTheme),
             onSubmitted: (_) {},
           ),
           actions: [
@@ -1646,6 +1619,10 @@ class _AssExportScreenState extends State<AssExportScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
+            final theme = Theme.of(context);
+            final sectionLabelStyle = theme.textTheme.titleSmall?.copyWith(
+              color: theme.colorScheme.primary,
+            );
             return AlertDialog(
               title: Text(title),
               content: ConstrainedBox(
@@ -1663,10 +1640,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
                         children: [
                           Text(
                             context.l10n.colorPreset,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: sectionLabelStyle,
                           ),
                           const SizedBox(height: 8),
                           DropdownButtonFormField<SingerColorPreset>(
@@ -1674,12 +1648,11 @@ class _AssExportScreenState extends State<AssExportScreen> {
                             initialValue: edited.preset,
                             isExpanded: true,
                             decoration: const InputDecoration(
-                              border: OutlineInputBorder(),
                               contentPadding: EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 12,
                               ),
-                            ),
+                            ).applyDefaults(_fieldDecorationTheme),
                             items: [
                               for (final preset in SingerColorPreset.values)
                                 DropdownMenuItem(
@@ -1698,13 +1671,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
                             },
                           ),
                           const SizedBox(height: 20),
-                          Text(
-                            context.l10n.sample,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                          Text(context.l10n.sample, style: sectionLabelStyle),
                           const SizedBox(height: 8),
                           Container(
                             width: double.infinity,
@@ -1712,7 +1679,9 @@ class _AssExportScreenState extends State<AssExportScreen> {
                             decoration: BoxDecoration(
                               color: const Color(0xFF101218),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.white12),
+                              border: Border.all(
+                                color: theme.colorScheme.outlineVariant,
+                              ),
                             ),
                             clipBehavior: Clip.antiAlias,
                             child: CustomPaint(
@@ -1730,12 +1699,9 @@ class _AssExportScreenState extends State<AssExportScreen> {
                           const SizedBox(height: 24),
                           Text(
                             context.l10n.sungColors,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: sectionLabelStyle,
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 8),
                           _buildSingerDialogColorSetting(
                             label: context.l10n.textColor,
                             value: edited.sungTextColor,
@@ -1763,15 +1729,12 @@ class _AssExportScreenState extends State<AssExportScreen> {
                               edited.preset = SingerColorPreset.none;
                             },
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 16),
                           Text(
                             context.l10n.unsungColors,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: sectionLabelStyle,
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 8),
                           _buildSingerDialogColorSetting(
                             label: context.l10n.textColor,
                             value: edited.unsungTextColor,
@@ -1871,43 +1834,32 @@ class _AssExportScreenState extends State<AssExportScreen> {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8.0),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () async {
-          final selected = await _showColorPicker(
-            value,
-            title: context.l10n.chooseItem(label),
-          );
-          if (selected != null) {
-            setDialogState(() => onChanged(selected));
-          }
-        },
-        child: Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.3,
-            ),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Colors.white12),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
+      child: Material(
+        color: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () async {
+            final selected = await _showColorPicker(
+              value,
+              title: context.l10n.chooseItem(label),
+            );
+            if (selected != null) {
+              setDialogState(() => onChanged(selected));
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                Expanded(child: Text(label, style: theme.textTheme.bodyLarge)),
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: _colorValueDecoration(value, borderWidth: 1.5),
                 ),
-              ),
-              Container(
-                width: 24,
-                height: 24,
-                decoration: _colorValueDecoration(value, borderWidth: 1.5),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -2071,45 +2023,100 @@ class _AssExportScreenState extends State<AssExportScreen> {
   void _showExportOptions() {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      showDragHandle: true,
       builder: (ctx) {
         final isVideo = _isVideo(widget.mediaFilePath);
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.description),
-                title: Text(ctx.l10n.exportAssSubtitle),
-                subtitle: Text(ctx.l10n.exportAssSubtitleDescription),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _executeExport(widget.onExport);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.movie_creation),
-                title: Text(ctx.l10n.exportHardsubVideo),
-                subtitle: Text(
-                  isVideo
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildSheetHeader(ctx, ctx.l10n.export),
+                _buildSheetOption(
+                  ctx,
+                  icon: Icons.description_outlined,
+                  title: ctx.l10n.exportAssSubtitle,
+                  subtitle: ctx.l10n.exportAssSubtitleDescription,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _executeExport(widget.onExport);
+                  },
+                ),
+                _buildSheetOption(
+                  ctx,
+                  icon: Icons.movie_creation_outlined,
+                  title: ctx.l10n.exportHardsubVideo,
+                  subtitle: isVideo
                       ? ctx.l10n.exportHardsubVideoDescription
                       : ctx.l10n.exportHardsubVideoUnavailable,
+                  onTap: isVideo && widget.onExportVideo != null
+                      ? () {
+                          Navigator.pop(ctx);
+                          _executeExport(widget.onExportVideo!);
+                        }
+                      : null,
                 ),
-                enabled: isVideo && widget.onExportVideo != null,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  if (widget.onExportVideo != null) {
-                    _executeExport(widget.onExportVideo!);
-                  }
-                },
-              ),
-              const SizedBox(height: 8),
-            ],
+              ],
+            ),
           ),
         );
       },
+    );
+  }
+
+  /// Title row shared by this page's bottom sheets.
+  Widget _buildSheetHeader(
+    BuildContext context,
+    String title, {
+    Widget? action,
+  }) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, 0, action == null ? 24 : 12, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+          ),
+          ?action,
+        ],
+      ),
+    );
+  }
+
+  /// A bottom-sheet menu item. Items sit inset from the sheet edge with a
+  /// rounded shape, so the selected one reads as a tonal pill. A null
+  /// [onTap] disables the item.
+  Widget _buildSheetOption(
+    BuildContext context, {
+    required IconData icon,
+    String? title,
+    Widget? titleWidget,
+    String? subtitle,
+    bool selected = false,
+    VoidCallback? onTap,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      child: ListTile(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(_innerRadius),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        selected: selected,
+        selectedColor: colors.onSecondaryContainer,
+        selectedTileColor: colors.secondaryContainer,
+        enabled: onTap != null,
+        leading: Icon(icon),
+        title: titleWidget ?? Text(title ?? ''),
+        subtitle: subtitle == null
+            ? null
+            : Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+        trailing: selected ? const Icon(Icons.check) : null,
+        onTap: onTap,
+      ),
     );
   }
 
@@ -2201,20 +2208,12 @@ class _AssExportScreenState extends State<AssExportScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        latin
-                            ? context.l10n.latinLyricsFont
-                            : context.l10n.chooseFont,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                    ),
-                    if (widget.onManageFonts != null)
-                      IconButton(
+              _buildSheetHeader(
+                context,
+                latin ? context.l10n.latinLyricsFont : context.l10n.chooseFont,
+                action: widget.onManageFonts == null
+                    ? null
+                    : IconButton(
                         onPressed: () => Navigator.pop(
                           context,
                           const _FontLibraryChoice.manage(),
@@ -2222,24 +2221,24 @@ class _AssExportScreenState extends State<AssExportScreen> {
                         icon: const Icon(Icons.settings_outlined),
                         tooltip: context.l10n.manageFonts,
                       ),
-                  ],
-                ),
               ),
               Flexible(
                 child: ListView.builder(
                   shrinkWrap: true,
+                  padding: const EdgeInsets.only(bottom: 16),
                   itemCount:
                       (latin ? 2 : 1) +
                       fontChoices.length +
                       (fontChoices.isEmpty ? 1 : 0),
                   itemBuilder: (context, index) {
+                    final theme = Theme.of(context);
+                    final titleStyle = theme.textTheme.titleMedium;
                     if (latin && index == 0) {
-                      return ListTile(
-                        leading: const Icon(Icons.text_fields),
-                        title: Text(context.l10n.useJapaneseLyricsFont),
-                        trailing: latinFont == null
-                            ? const Icon(Icons.check)
-                            : null,
+                      return _buildSheetOption(
+                        context,
+                        icon: Icons.link,
+                        title: context.l10n.useJapaneseLyricsFont,
+                        selected: latinFont == null,
                         onTap: () => Navigator.pop(
                           context,
                           const _FontLibraryChoice.usePrimary(),
@@ -2248,17 +2247,16 @@ class _AssExportScreenState extends State<AssExportScreen> {
                     }
                     if (latin) index--;
                     if (index == 0) {
-                      return ListTile(
-                        leading: const Icon(Icons.text_fields),
-                        title: Text(
+                      return _buildSheetOption(
+                        context,
+                        icon: Icons.text_fields,
+                        titleWidget: Text(
                           FontService.bundledFontFamily,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontFamily: 'KosugiMaru'),
+                          style: titleStyle?.copyWith(fontFamily: 'KosugiMaru'),
                         ),
-                        subtitle: const Text('Regular'),
-                        trailing: selectedPath == null && selectedFaceIndex == 0
-                            ? const Icon(Icons.check)
-                            : null,
+                        subtitle: 'Regular',
+                        selected:
+                            selectedPath == null && selectedFaceIndex == 0,
                         onTap: () => Navigator.pop(
                           context,
                           const _FontLibraryChoice.builtIn(),
@@ -2271,6 +2269,9 @@ class _AssExportScreenState extends State<AssExportScreen> {
                         child: Text(
                           context.l10n.noImportedFonts,
                           textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       );
                     }
@@ -2280,24 +2281,20 @@ class _AssExportScreenState extends State<AssExportScreen> {
                     final face = asset.faces.firstWhere(
                       (item) => item.index == choice.faceIndex,
                     );
-                    final isSelected =
-                        selectedPath == asset.path &&
-                        selectedFaceIndex == face.index;
-                    return ListTile(
-                      leading: const Icon(Icons.font_download_outlined),
-                      title: FontFacePreviewText(
+                    return _buildSheetOption(
+                      context,
+                      icon: Icons.font_download_outlined,
+                      titleWidget: FontFacePreviewText(
                         library: widget.fontLibrary,
                         asset: asset,
                         face: face,
                         text: _fontFamilyLabel(face),
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: titleStyle,
                       ),
-                      subtitle: Text(
-                        _fontStyleLabel(face),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: isSelected ? const Icon(Icons.check) : null,
+                      subtitle: _fontStyleLabel(face),
+                      selected:
+                          selectedPath == asset.path &&
+                          selectedFaceIndex == face.index,
                       onTap: () => Navigator.pop(context, choice),
                     );
                   },
@@ -2395,10 +2392,10 @@ class _AssExportScreenState extends State<AssExportScreen> {
     final theme = Theme.of(context);
     final content = Padding(
       padding: EdgeInsets.only(
-        left: 12,
+        left: 16,
         top: 8,
         bottom: 8,
-        right: onDelete == null ? 16 : 8,
+        right: onDelete == null ? 16 : 4,
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
@@ -2441,7 +2438,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
               const SizedBox(width: 4),
               IconButton(
                 icon: const Icon(Icons.delete_outline),
-                color: theme.colorScheme.error,
+                color: theme.colorScheme.onSurfaceVariant,
                 onPressed: onDelete,
                 tooltip: context.l10n.delete,
               ),
@@ -2452,8 +2449,8 @@ class _AssExportScreenState extends State<AssExportScreen> {
     );
 
     return Material(
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-      borderRadius: BorderRadius.circular(16),
+      color: theme.colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(_innerRadius),
       clipBehavior: Clip.antiAlias,
       child: isDefault ? InkWell(onTap: onTap, child: content) : content,
     );

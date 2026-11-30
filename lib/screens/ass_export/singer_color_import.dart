@@ -391,7 +391,9 @@ class _SingerColorImportDialogState extends State<_SingerColorImportDialog> {
                     height: 1.45,
                   ),
                   decoration: InputDecoration(
-                    border: const OutlineInputBorder(),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     hintText: context.l10n.singerColorInputHint,
                     alignLabelWithHint: true,
                   ),
@@ -409,11 +411,10 @@ class _SingerColorImportDialogState extends State<_SingerColorImportDialog> {
                     : context.l10n.singerColorInputEmpty,
                 maxLines: compact ? 1 : null,
                 overflow: compact ? TextOverflow.ellipsis : null,
-                style: TextStyle(
+                style: theme.textTheme.labelLarge?.copyWith(
                   color: hasInput
                       ? statusColor
                       : theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
                 ),
               ),
               if (_parseResult.errors.isNotEmpty) ...[
@@ -422,20 +423,20 @@ class _SingerColorImportDialogState extends State<_SingerColorImportDialog> {
                   constraints: BoxConstraints(maxHeight: compact ? 44 : 92),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.errorContainer.withValues(
-                        alpha: 0.35,
-                      ),
-                      borderRadius: BorderRadius.circular(6),
+                      color: theme.colorScheme.errorContainer,
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       child: SizedBox(
                         width: double.infinity,
                         child: Text(
                           _parseResult.errors.join('\n'),
-                          style: TextStyle(
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onErrorContainer,
-                            fontSize: 12,
                             height: 1.4,
                           ),
                         ),

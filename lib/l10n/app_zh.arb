@@ -315,4 +315,7 @@
   ,"alignLeft": "居左"
   ,"alignCenter": "居中"
   ,"alignRight": "居右"
+  ,"furiganaSection": "注音"
+  ,"spacingSection": "位置与间距"
+  ,"singerIconSection": "歌手图标"
 }
