@@ -289,19 +289,21 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
                 Row(
                   children: [
                     Expanded(
-                      child: Slider(
-                        value: _stops[_activeEndpoint].position,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        onChanged: (value) => setState(() {
-                          final active = _stops[_activeEndpoint];
-                          final updated = AssColorStop(
-                            position: value,
-                            color: active.color,
-                          );
-                          _stops[_activeEndpoint] = updated;
-                          _syncEndpointColors();
-                          _activeEndpoint = _stops.indexOf(updated);
-                        }),
+                      child: OverlayPortalSemanticsBoundary(
+                        child: Slider(
+                          value: _stops[_activeEndpoint].position,
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          onChanged: (value) => setState(() {
+                            final active = _stops[_activeEndpoint];
+                            final updated = AssColorStop(
+                              position: value,
+                              color: active.color,
+                            );
+                            _stops[_activeEndpoint] = updated;
+                            _syncEndpointColors();
+                            _activeEndpoint = _stops.indexOf(updated);
+                          }),
+                        ),
                       ),
                     ),
                     SizedBox(

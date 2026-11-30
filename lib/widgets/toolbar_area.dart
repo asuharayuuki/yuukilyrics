@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../services/singer_markers.dart';
 import 'auto_ruby_runner.dart';
 import 'dual_color_preview.dart';
+import 'overlay_portal_semantics.dart';
 
 class ToolbarAreaPageState {
   bool _showColorPalette = false;
@@ -537,13 +538,15 @@ class _ToolbarAreaState extends State<ToolbarArea> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                Slider(
-                  value: rate,
-                  min: 0.2,
-                  max: 1.0,
-                  divisions: 8,
-                  label: '×${rate.toStringAsFixed(2)}',
-                  onChanged: (v) => ss(() => rate = v),
+                OverlayPortalSemanticsBoundary(
+                  child: Slider(
+                    value: rate,
+                    min: 0.2,
+                    max: 1.0,
+                    divisions: 8,
+                    label: '×${rate.toStringAsFixed(2)}',
+                    onChanged: (v) => ss(() => rate = v),
+                  ),
                 ),
               ],
             ),
@@ -594,13 +597,15 @@ class _ToolbarAreaState extends State<ToolbarArea> {
                     color: Colors.white.withAlpha(150),
                   ),
                 ),
-                Slider(
-                  value: offset.toDouble(),
-                  min: -500,
-                  max: 100,
-                  divisions: 60,
-                  label: '$offset ms',
-                  onChanged: (v) => ss(() => offset = v.round()),
+                OverlayPortalSemanticsBoundary(
+                  child: Slider(
+                    value: offset.toDouble(),
+                    min: -500,
+                    max: 100,
+                    divisions: 60,
+                    label: '$offset ms',
+                    onChanged: (v) => ss(() => offset = v.round()),
+                  ),
                 ),
                 Text(
                   ctx.l10n.offsetHelp,

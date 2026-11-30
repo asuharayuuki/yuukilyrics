@@ -609,14 +609,16 @@ class _TypographySettingsDialogState extends State<_TypographySettingsDialog> {
             ],
           ),
         ),
-        Slider(
-          value: value.clamp(min, max),
-          min: min,
-          max: max,
-          divisions: divisions,
-          label: valueLabel,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          onChanged: onChanged,
+        OverlayPortalSemanticsBoundary(
+          child: Slider(
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            divisions: divisions,
+            label: valueLabel,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            onChanged: onChanged,
+          ),
         ),
       ],
     );

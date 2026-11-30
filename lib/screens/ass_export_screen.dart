@@ -35,6 +35,7 @@ import '../l10n/l10n.dart';
 import '../widgets/font_face_preview_text.dart';
 import '../widgets/dual_color_preview.dart';
 import '../widgets/saved_color_presets_dialog.dart';
+import '../widgets/overlay_portal_semantics.dart';
 
 part 'ass_export/page_state.dart';
 part 'ass_export/singer_color_import.dart';
@@ -942,14 +943,16 @@ class _AssExportScreenState extends State<AssExportScreen> {
           color: theme.colorScheme.primary,
         ),
       ),
-      below: Slider(
-        value: value,
-        min: min,
-        max: max,
-        divisions: divisions,
-        label: valueLabel,
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        onChanged: onChanged,
+      below: OverlayPortalSemanticsBoundary(
+        child: Slider(
+          value: value,
+          min: min,
+          max: max,
+          divisions: divisions,
+          label: valueLabel,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          onChanged: onChanged,
+        ),
       ),
     );
   }
