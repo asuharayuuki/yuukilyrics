@@ -197,6 +197,28 @@ class _AssPreviewScreenState extends State<AssPreviewScreen> {
     player.setRate(1.0);
   }
 
+  /// The video fills the whole screen, but media_kit only keeps its controls
+  /// inside the safe area in fullscreen. Keep the seek bar and buttons clear
+  /// of the home indicator, the navigation bar and rounded screen corners.
+  static MaterialVideoControlsThemeData _controlsTheme(BuildContext context) {
+    final safeArea = MediaQuery.paddingOf(context);
+    // kDefaultMaterialVideoControlsThemeData is this constructor with no
+    // arguments, so everything else keeps media_kit's defaults.
+    return MaterialVideoControlsThemeData(
+      padding: EdgeInsets.fromLTRB(
+        safeArea.left,
+        safeArea.top,
+        safeArea.right,
+        safeArea.bottom < _minBottomInset ? _minBottomInset : safeArea.bottom,
+      ),
+      seekBarMargin: const EdgeInsets.symmetric(horizontal: 16),
+    );
+  }
+
+  /// Bottom room left even where the system reports no inset (for example,
+  /// with hidden system bars), so the corners do not cut into the seek bar.
+  static const double _minBottomInset = 16;
+
   @override
   Widget build(BuildContext context) {
     return PopScope<void>(
@@ -217,9 +239,14 @@ class _AssPreviewScreenState extends State<AssPreviewScreen> {
                   onDoubleTap: () {}, // Required to capture double tap
                   onLongPressStart: _onLongPressStart,
                   onLongPressEnd: _onLongPressEnd,
-                  child: Video(
-                    controller: controller,
-                    controls: MaterialVideoControls,
+                  child: MaterialVideoControlsTheme(
+                    normal: _controlsTheme(context),
+                    fullscreen:
+                        kDefaultMaterialVideoControlsThemeDataFullscreen,
+                    child: Video(
+                      controller: controller,
+                      controls: MaterialVideoControls,
+                    ),
                   ),
                 ),
               ),
