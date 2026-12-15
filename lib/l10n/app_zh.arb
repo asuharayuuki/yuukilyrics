@@ -41,7 +41,6 @@
   "encoderName": "编码器：{codec}",
   "videoSaved": "视频已保存：{path}",
   "videoExportComplete": "视频已导出",
-  "videoSavedToGallery": "已保存到相册的“{album}”相簿。",
   "videoGallerySaveFailed": "无法保存到相册。请通过“分享”选择保存位置。\n{error}",
   "openGallery": "打开相册",
   "hardsubVideoShareSubject": "带字幕视频：{fileName}",
@@ -75,7 +74,7 @@
       "buildNumber": {}
     }
   },
-  "toggleTextEditMode": "切换文本编辑模式",
+  "toggleTextEditMode": "切换带标签的文本编辑模式",
   "previewLoadFailed": "预览载入失败：{error}",
   "subtitleRenderWarnings": "字幕渲染警告与错误",
   "playingAtDoubleSpeed": "正在以 2 倍速播放",
@@ -318,4 +317,9 @@
   ,"furiganaSection": "注音"
   ,"spacingSection": "位置与间距"
   ,"singerIconSection": "歌手图标"
+  ,"videoSavedToMoviesFolder": "已保存到设备的“Movies”文件夹。"
+  ,"filesAppLocation": "“文件”App ＞ 我的 iPhone ＞ Yuukilyrics ＞ {fileName}"
+  ,"lyricsTextEditMode": "文本编辑模式（仅歌词）"
+  ,"exitLyricsTextEditMode": "退出文本编辑模式"
+  ,"lyricsTextEditHint": "输入歌词"
 }

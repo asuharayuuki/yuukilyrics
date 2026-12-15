@@ -6,9 +6,11 @@ import 'package:path/path.dart' as p;
 import '../services/atomic_file_writer.dart';
 import '../services/ffmpeg_service.dart';
 import '../services/font_service.dart';
+import '../services/mobile_export_location.dart';
 import '../services/text_file_decoder.dart';
 import '../widgets/timeline_waveform.dart';
 import '../widgets/lyrics_editor.dart';
+import '../widgets/plain_lyrics_editor.dart';
 import '../widgets/toolbar_area.dart';
 import '../widgets/tagging_button.dart';
 import '../widgets/exported_video_dialog.dart';
@@ -45,6 +47,7 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   bool _isTextMode = false;
+  bool _isPlainTextMode = false;
   late final MediaPlayerService _mediaPlayer;
   late final LyricsStateService _lyricsState;
   late final SingerAvatarLibraryService _avatarLibrary;
@@ -110,6 +113,14 @@ class _MainScreenState extends State<MainScreen> {
   void _toggleMode() {
     setState(() {
       _isTextMode = !_isTextMode;
+      if (_isTextMode) _isPlainTextMode = false;
+    });
+  }
+
+  void _togglePlainTextMode() {
+    setState(() {
+      _isPlainTextMode = !_isPlainTextMode;
+      if (_isPlainTextMode) _isTextMode = false;
     });
   }
 
@@ -349,6 +360,22 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  /// Writes [contents] into the folder the iOS Files app shows under
+  /// "On My iPhone > yuukilyrics", without replacing an existing file.
+  Future<File> _saveToFilesApp(String fileName, String contents) async {
+    final file = await MobileExportLocation.uniqueFilesAppFile(fileName);
+    await AtomicFileWriter.writeString(
+      file,
+      contents,
+      allowDirectFallback: true,
+    );
+    return file;
+  }
+
+  /// How a file saved by [_saveToFilesApp] is found in the Files app.
+  String _filesAppLocation(File file) =>
+      context.l10n.filesAppLocation(p.basename(file.path));
+
   Future<void> _exportLrc() async {
     final l10n = context.l10n;
     final lrcText = _lyricsState.rawText;
@@ -398,8 +425,22 @@ class _MainScreenState extends State<MainScreen> {
         }
       }
 
+      if (Platform.isIOS) {
+        final savedFile = await _saveToFilesApp('$filename.txt', lrcText);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                context.l10n.lyricsFileSaved(_filesAppLocation(savedFile)),
+              ),
+            ),
+          );
+        }
+        return;
+      }
+
       Uint8List? fileBytes;
-      if (Platform.isAndroid || Platform.isIOS) {
+      if (Platform.isAndroid) {
         fileBytes = Uint8List.fromList(utf8.encode(lrcText));
       }
 
@@ -477,8 +518,22 @@ class _MainScreenState extends State<MainScreen> {
         }
       }
 
+      if (Platform.isIOS) {
+        final savedFile = await _saveToFilesApp('$filename.ass', assContent);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                context.l10n.assSaved(_filesAppLocation(savedFile)),
+              ),
+            ),
+          );
+        }
+        return;
+      }
+
       Uint8List? fileBytes;
-      if (Platform.isAndroid || Platform.isIOS) {
+      if (Platform.isAndroid) {
         fileBytes = Uint8List.fromList(utf8.encode(assContent));
       }
 
@@ -654,11 +709,26 @@ class _MainScreenState extends State<MainScreen> {
         Navigator.of(context).pop(); // close dialog
 
         if (Platform.isAndroid || Platform.isIOS) {
+          var videoPath = outputPath;
+          String? savedLocation;
+          if (Platform.isIOS) {
+            // Keep the video where the Files app can see it.
+            final destination = await MobileExportLocation.uniqueFilesAppFile(
+              '$filename.mp4',
+            );
+            videoPath = (await MobileExportLocation.move(
+              outputFile,
+              destination,
+            )).path;
+            if (!mounted) return;
+            savedLocation = _filesAppLocation(File(videoPath));
+          }
           await showExportedVideoDialog(
             context,
-            videoPath: outputPath,
+            videoPath: videoPath,
             shareFileName: '$filename.mp4',
             saveToGallery: Platform.isAndroid,
+            savedLocation: savedLocation,
           );
         } else {
           ScaffoldMessenger.of(
@@ -1208,6 +1278,8 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Widget _buildTimingScreen(BuildContext context) {
+    // Read above the Scaffold, which hides the keyboard inset from its body.
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       drawer: _buildDrawer(context),
       appBar: AppBar(
@@ -1280,13 +1352,15 @@ class _MainScreenState extends State<MainScreen> {
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 ),
               ),
-              child: LyricsEditor(
-                isTextMode: _isTextMode,
-                lyricsState: _lyricsState,
-                mediaPlayer: _mediaPlayer,
-                colorPresetLibrary: _colorPresetLibrary,
-                pageState: _lyricsEditorPageState,
-              ),
+              child: _isPlainTextMode
+                  ? PlainLyricsEditor(lyricsState: _lyricsState)
+                  : LyricsEditor(
+                      isTextMode: _isTextMode,
+                      lyricsState: _lyricsState,
+                      mediaPlayer: _mediaPlayer,
+                      colorPresetLibrary: _colorPresetLibrary,
+                      pageState: _lyricsEditorPageState,
+                    ),
             ),
           ),
 
@@ -1300,17 +1374,21 @@ class _MainScreenState extends State<MainScreen> {
               lyricsState: _lyricsState,
               colorPresetLibrary: _colorPresetLibrary,
               pageState: _toolbarPageState,
+              isPlainTextMode: _isPlainTextMode,
+              onTogglePlainTextMode: _togglePlainTextMode,
             ),
           ),
 
-          // Main Tagging Button
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12.0, 0, 12.0, 16.0),
-            child: TaggingButton(
-              lyricsState: _lyricsState,
-              mediaPlayer: _mediaPlayer,
+          // Main Tagging Button, hidden while the on-screen keyboard is up
+          // so the text being edited keeps the room.
+          if (!keyboardVisible)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12.0, 0, 12.0, 16.0),
+              child: TaggingButton(
+                lyricsState: _lyricsState,
+                mediaPlayer: _mediaPlayer,
+              ),
             ),
-          ),
         ],
       ),
     );

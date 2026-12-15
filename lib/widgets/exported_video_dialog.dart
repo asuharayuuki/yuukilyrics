@@ -6,22 +6,23 @@ import 'package:share_plus/share_plus.dart';
 
 import '../l10n/l10n.dart';
 
-/// Gallery album that exported videos are saved into on Android.
-const exportedVideoAlbum = 'YuukiLyrics';
-
 /// Shows the result of a mobile video export with share (and, on Android,
 /// gallery) actions that stay available until the user closes the dialog.
 ///
 /// With [saveToGallery], the video at [videoPath] is first copied into the
-/// device gallery under [exportedVideoAlbum], where it stays visible to
-/// other apps and survives uninstalling this one. The sandbox copy is then
-/// removed once the dialog closes. If the gallery save fails (for example,
-/// permission denied), the sandbox copy is kept so it can still be shared.
+/// device's shared Movies folder (no album: an album would put it under
+/// Pictures), where file managers and other apps can see it and it survives
+/// uninstalling this one. The sandbox copy is then removed once the dialog
+/// closes. If the gallery save fails (for example, permission denied), the
+/// sandbox copy is kept so it can still be shared.
+///
+/// Otherwise [savedLocation] describes where the video already is.
 Future<void> showExportedVideoDialog(
   BuildContext context, {
   required String videoPath,
   required String shareFileName,
   required bool saveToGallery,
+  String? savedLocation,
 }) async {
   final l10n = context.l10n;
   var savedToGallery = false;
@@ -29,13 +30,11 @@ Future<void> showExportedVideoDialog(
 
   if (saveToGallery) {
     try {
-      final hasAccess =
-          await Gal.hasAccess(toAlbum: true) ||
-          await Gal.requestAccess(toAlbum: true);
+      final hasAccess = await Gal.hasAccess() || await Gal.requestAccess();
       if (!hasAccess) throw const _GalleryAccessDenied();
-      await Gal.putVideo(videoPath, album: exportedVideoAlbum);
+      await Gal.putVideo(videoPath);
       savedToGallery = true;
-      message = l10n.videoSavedToGallery(exportedVideoAlbum);
+      message = l10n.videoSavedToMoviesFolder;
     } on GalException catch (error) {
       debugPrint('Saving video to gallery failed: $error');
       message = l10n.videoGallerySaveFailed(error.type.message);
@@ -44,7 +43,7 @@ Future<void> showExportedVideoDialog(
       message = l10n.videoGallerySaveFailed(error);
     }
   } else {
-    message = l10n.videoSaved(videoPath);
+    message = l10n.videoSaved(savedLocation ?? videoPath);
   }
 
   if (!context.mounted) return;

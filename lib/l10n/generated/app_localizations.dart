@@ -332,12 +332,6 @@ abstract class AppLocalizations {
   /// **'動画を書き出しました'**
   String get videoExportComplete;
 
-  /// No description provided for @videoSavedToGallery.
-  ///
-  /// In ja, this message translates to:
-  /// **'ギャラリーの「{album}」アルバムに保存しました。'**
-  String videoSavedToGallery(Object album);
-
   /// No description provided for @videoGallerySaveFailed.
   ///
   /// In ja, this message translates to:
@@ -503,7 +497,7 @@ abstract class AppLocalizations {
   /// No description provided for @toggleTextEditMode.
   ///
   /// In ja, this message translates to:
-  /// **'テキスト編集モードを切り替え'**
+  /// **'タグ付きテキスト編集モードを切り替え'**
   String get toggleTextEditMode;
 
   /// No description provided for @previewLoadFailed.
@@ -1888,6 +1882,36 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'歌手アイコン'**
   String get singerIconSection;
+
+  /// No description provided for @videoSavedToMoviesFolder.
+  ///
+  /// In ja, this message translates to:
+  /// **'端末の「Movies」フォルダに保存しました。'**
+  String get videoSavedToMoviesFolder;
+
+  /// No description provided for @filesAppLocation.
+  ///
+  /// In ja, this message translates to:
+  /// **'「ファイル」アプリ ＞ このiPhone内 ＞ Yuukilyrics ＞ {fileName}'**
+  String filesAppLocation(Object fileName);
+
+  /// No description provided for @lyricsTextEditMode.
+  ///
+  /// In ja, this message translates to:
+  /// **'テキスト編集モード（歌詞のみ）'**
+  String get lyricsTextEditMode;
+
+  /// No description provided for @exitLyricsTextEditMode.
+  ///
+  /// In ja, this message translates to:
+  /// **'テキスト編集モードを終了'**
+  String get exitLyricsTextEditMode;
+
+  /// No description provided for @lyricsTextEditHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'歌詞を入力'**
+  String get lyricsTextEditHint;
 }
 
 class _AppLocalizationsDelegate

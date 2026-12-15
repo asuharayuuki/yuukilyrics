@@ -52,8 +52,6 @@
   "videoSaved": "動画を保存しました：{path}",
   "@videoSaved": {"placeholders": {"path": {}}},
   "videoExportComplete": "動画を書き出しました",
-  "videoSavedToGallery": "ギャラリーの「{album}」アルバムに保存しました。",
-  "@videoSavedToGallery": {"placeholders": {"album": {}}},
   "videoGallerySaveFailed": "ギャラリーに保存できませんでした。「共有」から保存先を選んでください。\n{error}",
   "@videoGallerySaveFailed": {"placeholders": {"error": {}}},
   "openGallery": "ギャラリーを開く",
@@ -95,7 +93,7 @@
       "buildNumber": {}
     }
   },
-  "toggleTextEditMode": "テキスト編集モードを切り替え",
+  "toggleTextEditMode": "タグ付きテキスト編集モードを切り替え",
   "previewLoadFailed": "プレビューの読み込みに失敗しました：{error}",
   "@previewLoadFailed": {"placeholders": {"error": {}}},
   "subtitleRenderWarnings": "字幕描画の警告・エラー",
@@ -366,4 +364,10 @@
   ,"furiganaSection": "振り仮名"
   ,"spacingSection": "位置と間隔"
   ,"singerIconSection": "歌手アイコン"
+  ,"videoSavedToMoviesFolder": "端末の「Movies」フォルダに保存しました。"
+  ,"filesAppLocation": "「ファイル」アプリ ＞ このiPhone内 ＞ Yuukilyrics ＞ {fileName}"
+  ,"@filesAppLocation": {"placeholders": {"fileName": {}}}
+  ,"lyricsTextEditMode": "テキスト編集モード（歌詞のみ）"
+  ,"exitLyricsTextEditMode": "テキスト編集モードを終了"
+  ,"lyricsTextEditHint": "歌詞を入力"
 }

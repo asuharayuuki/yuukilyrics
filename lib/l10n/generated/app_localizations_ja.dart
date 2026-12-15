@@ -152,11 +152,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoExportComplete => '動画を書き出しました';
 
   @override
-  String videoSavedToGallery(Object album) {
-    return 'ギャラリーの「$album」アルバムに保存しました。';
-  }
-
-  @override
   String videoGallerySaveFailed(Object error) {
     return 'ギャラリーに保存できませんでした。「共有」から保存先を選んでください。\n$error';
   }
@@ -246,7 +241,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get toggleTextEditMode => 'テキスト編集モードを切り替え';
+  String get toggleTextEditMode => 'タグ付きテキスト編集モードを切り替え';
 
   @override
   String previewLoadFailed(Object error) {
@@ -1043,4 +1038,21 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get singerIconSection => '歌手アイコン';
+
+  @override
+  String get videoSavedToMoviesFolder => '端末の「Movies」フォルダに保存しました。';
+
+  @override
+  String filesAppLocation(Object fileName) {
+    return '「ファイル」アプリ ＞ このiPhone内 ＞ Yuukilyrics ＞ $fileName';
+  }
+
+  @override
+  String get lyricsTextEditMode => 'テキスト編集モード（歌詞のみ）';
+
+  @override
+  String get exitLyricsTextEditMode => 'テキスト編集モードを終了';
+
+  @override
+  String get lyricsTextEditHint => '歌詞を入力';
 }

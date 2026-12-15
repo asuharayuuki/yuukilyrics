@@ -20,12 +20,18 @@ class ToolbarArea extends StatefulWidget {
   final ColorPresetLibraryService colorPresetLibrary;
   final ToolbarAreaPageState pageState;
 
+  /// Whether lyrics-only text editing is on, and how to switch it.
+  final bool isPlainTextMode;
+  final VoidCallback? onTogglePlainTextMode;
+
   const ToolbarArea({
     super.key,
     required this.mediaPlayer,
     required this.lyricsState,
     required this.colorPresetLibrary,
     required this.pageState,
+    this.isPlainTextMode = false,
+    this.onTogglePlainTextMode,
   });
 
   @override
@@ -146,6 +152,25 @@ class _ToolbarAreaState extends State<ToolbarArea> {
                     ),
 
                     const _Divider(),
+
+                    // Lyrics-only text editing
+                    if (widget.onTogglePlainTextMode != null) ...[
+                      _buildToolBtn(
+                        tooltip: widget.isPlainTextMode
+                            ? context.l10n.exitLyricsTextEditMode
+                            : context.l10n.lyricsTextEditMode,
+                        icon: Icon(
+                          widget.isPlainTextMode
+                              ? Icons.edit_off
+                              : Icons.text_fields,
+                        ),
+                        onPressed: widget.onTogglePlainTextMode!,
+                        color: widget.isPlainTextMode
+                            ? colorScheme.primary
+                            : null,
+                      ),
+                      const _Divider(),
+                    ],
 
                     // Start tagging / Stop
                     ListenableBuilder(

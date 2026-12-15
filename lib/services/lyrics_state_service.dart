@@ -5,6 +5,7 @@ import '../models/lyric_ast.dart';
 import '../parser/lrc_parser.dart';
 import 'auto_tagger.dart';
 import 'morae.dart';
+import 'plain_text_edit.dart';
 import 'singer_markers.dart';
 import 'text_file_decoder.dart';
 import 'yahoo_furigana_client.dart';
@@ -202,6 +203,27 @@ class LyricsStateService extends ChangeNotifier {
       parseError = e.toString();
     }
     notifyListeners();
+  }
+
+  /// The lyric text alone, as lyrics-only text editing shows it.
+  String get plainText =>
+      _document == null ? '' : PlainTextEdit.plainTextOf(_document!);
+
+  /// Applies an edit made in lyrics-only text editing (see [PlainTextEdit]).
+  /// Returns whether the document changed.
+  bool updateFromPlainText(String text) {
+    final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    final current = _document ?? LrcParser.parseDocument('');
+    final next = PlainTextEdit.apply(current, normalized);
+    if (next == null) return false;
+    _document = next;
+    // Node indices shift with the text, so an old selection may point at a
+    // different character.
+    _selectionPath = null;
+    parseError = null;
+    _syncRawText();
+    notifyListeners();
+    return true;
   }
 
   void _syncRawText() {

@@ -152,11 +152,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoExportComplete => '视频已导出';
 
   @override
-  String videoSavedToGallery(Object album) {
-    return '已保存到相册的“$album”相簿。';
-  }
-
-  @override
   String videoGallerySaveFailed(Object error) {
     return '无法保存到相册。请通过“分享”选择保存位置。\n$error';
   }
@@ -246,7 +241,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get toggleTextEditMode => '切换文本编辑模式';
+  String get toggleTextEditMode => '切换带标签的文本编辑模式';
 
   @override
   String previewLoadFailed(Object error) {
@@ -1042,4 +1037,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get singerIconSection => '歌手图标';
+
+  @override
+  String get videoSavedToMoviesFolder => '已保存到设备的“Movies”文件夹。';
+
+  @override
+  String filesAppLocation(Object fileName) {
+    return '“文件”App ＞ 我的 iPhone ＞ Yuukilyrics ＞ $fileName';
+  }
+
+  @override
+  String get lyricsTextEditMode => '文本编辑模式（仅歌词）';
+
+  @override
+  String get exitLyricsTextEditMode => '退出文本编辑模式';
+
+  @override
+  String get lyricsTextEditHint => '输入歌词';
 }
