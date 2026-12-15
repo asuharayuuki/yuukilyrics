@@ -30,7 +30,7 @@ void main() {
 
   group('LrcParser', () {
     test('keeps unsupported bracket expressions as literal text', () {
-      const source = '[ar:Artist][Chorus]歌词 [Live] 版本[01:99:00][-1|01:02:03]';
+      const source = '[ar:Artist][Chorus]歌词 [Live] 版本[][-1|01:02:03]';
       final line = LrcParser.parseLine(source);
 
       expect(line.nodes, everyElement(isA<LyricText>()));
@@ -38,7 +38,7 @@ void main() {
     });
 
     test('parses valid typed and untyped tags and round-trips them', () {
-      const source = '[3|62:03:45]歌[10|62:04:00][]';
+      const source = '[3|62:03:45]歌[10|62:04:00][00:05:00]';
       final line = LrcParser.parseLine(source);
 
       expect(line.nodes.whereType<LyricTimeTag>(), hasLength(3));

@@ -489,44 +489,145 @@ class LyricsStateService extends ChangeNotifier {
   // For LyricRuby: nodeIndex = the ruby node's index in line.nodes
   // For standalone tags: nodeIndex = the LyricTimeTag's index in line.nodes
 
+  //
+  // The active cursor is re-resolved on every rebuild. A TaggingSlot holds
+  // node indices, and any edit (typing in the text view, merging, inserting
+  // a check) can renumber the nodes, so keeping the old value would make the
+  // next tap overwrite a different, possibly already timed, syllable.
+
+  /// Lyric-text offset of each slot in [_allSlots], in [_plainDocText].
+  List<int> _slotPlainOffsets = [];
+
+  /// The document's lyric text only (no tags, no readings), lines joined
+  /// with `\n`. Tagging and check edits leave it unchanged, so it anchors
+  /// the cursor across them.
+  String _plainDocText = '';
+
   void _rebuildSlotList() {
+    final previousCursor = _activeCursor;
+    final previousIndex = previousCursor == null
+        ? -1
+        : _allSlots.indexOf(previousCursor);
+    final previousOffsets = _slotPlainOffsets;
+    final previousPlainText = _plainDocText;
+
     _allSlots = [];
-    if (_document == null) return;
-    for (int li = 0; li < _document!.lines.length; li++) {
-      final line = _document!.lines[li];
-      for (int ni = 0; ni < line.nodes.length; ni++) {
-        final node = line.nodes[ni];
-        if (node is LyricRuby) {
-          final head = node.rubyNodes
-              .whereType<LyricTimeTag>()
-              .where((tag) => tag.type != 10)
-              .firstOrNull;
-          final count = head == null ? 0 : _standaloneCheckCount(head);
-          for (var slotIdx = 0; slotIdx < count; slotIdx++) {
-            _allSlots.add(
-              TaggingSlot(
-                lineIndex: li,
-                nodeIndex: ni,
-                slotIndex: slotIdx,
-                isRuby: true,
-              ),
-            );
-          }
-        } else if (node is LyricTimeTag && node.type != 10) {
-          final count = _standaloneCheckCount(node);
-          for (var slotIdx = 0; slotIdx < count; slotIdx++) {
-            _allSlots.add(
-              TaggingSlot(
-                lineIndex: li,
-                nodeIndex: ni,
-                slotIndex: slotIdx,
-                isRuby: false,
-              ),
-            );
+    _slotPlainOffsets = [];
+    final plainText = StringBuffer();
+    if (_document != null) {
+      for (int li = 0; li < _document!.lines.length; li++) {
+        if (li > 0) plainText.write('\n');
+        final line = _document!.lines[li];
+        for (int ni = 0; ni < line.nodes.length; ni++) {
+          final node = line.nodes[ni];
+          if (node is LyricRuby) {
+            final head = node.rubyNodes
+                .whereType<LyricTimeTag>()
+                .where((tag) => tag.type != 10)
+                .firstOrNull;
+            final count = head == null ? 0 : _standaloneCheckCount(head);
+            for (var slotIdx = 0; slotIdx < count; slotIdx++) {
+              _allSlots.add(
+                TaggingSlot(
+                  lineIndex: li,
+                  nodeIndex: ni,
+                  slotIndex: slotIdx,
+                  isRuby: true,
+                ),
+              );
+              _slotPlainOffsets.add(plainText.length);
+            }
+            plainText.write(node.baseText);
+          } else if (node is LyricTimeTag && node.type != 10) {
+            final count = _standaloneCheckCount(node);
+            for (var slotIdx = 0; slotIdx < count; slotIdx++) {
+              _allSlots.add(
+                TaggingSlot(
+                  lineIndex: li,
+                  nodeIndex: ni,
+                  slotIndex: slotIdx,
+                  isRuby: false,
+                ),
+              );
+              _slotPlainOffsets.add(plainText.length);
+            }
+          } else if (node is LyricText) {
+            plainText.write(node.text);
           }
         }
       }
     }
+    _plainDocText = plainText.toString();
+
+    if (previousCursor != null) {
+      _activeCursor = previousIndex < 0
+          ? null
+          : _remapCursor(previousIndex, previousOffsets, previousPlainText);
+    }
+  }
+
+  /// Finds the slot that times the same syllable as the old slot
+  /// [previousIndex] did, given the lyric text before ([previousPlainText])
+  /// and after the edit.
+  ///
+  /// Text outside the edited span keeps its slots: a slot before the edit
+  /// keeps its offset, one after it moves with the text. A slot inside the
+  /// edited span moves to the first slot at or after the edit. Several slots
+  /// on one character (a multi-check ruby) keep their order among
+  /// themselves. Returns null when no slot is left from that point on, like
+  /// reaching the end of the document while tagging.
+  TaggingSlot? _remapCursor(
+    int previousIndex,
+    List<int> previousOffsets,
+    String previousPlainText,
+  ) {
+    final oldOffset = previousOffsets[previousIndex];
+    var rank = 0;
+    while (previousIndex - rank > 0 &&
+        previousOffsets[previousIndex - rank - 1] == oldOffset) {
+      rank++;
+    }
+
+    final oldText = previousPlainText;
+    final newText = _plainDocText;
+    final shorter = oldText.length < newText.length
+        ? oldText.length
+        : newText.length;
+    var prefix = 0;
+    while (prefix < shorter &&
+        oldText.codeUnitAt(prefix) == newText.codeUnitAt(prefix)) {
+      prefix++;
+    }
+    var suffix = 0;
+    while (suffix < shorter - prefix &&
+        oldText.codeUnitAt(oldText.length - 1 - suffix) ==
+            newText.codeUnitAt(newText.length - 1 - suffix)) {
+      suffix++;
+    }
+
+    int target;
+    var keepRank = true;
+    if (oldOffset < prefix) {
+      target = oldOffset;
+    } else if (oldOffset >= oldText.length - suffix) {
+      target = oldOffset + newText.length - oldText.length;
+    } else {
+      target = prefix;
+      keepRank = false;
+    }
+
+    var index = _slotPlainOffsets.indexWhere((offset) => offset >= target);
+    if (index < 0) return null;
+    if (keepRank && _slotPlainOffsets[index] == target) {
+      for (var step = 0; step < rank; step++) {
+        if (index + 1 >= _slotPlainOffsets.length ||
+            _slotPlainOffsets[index + 1] != target) {
+          break;
+        }
+        index++;
+      }
+    }
+    return _allSlots[index];
   }
 
   // ─── Tagging Cursor Navigation ─────────────────────────────────
@@ -543,6 +644,16 @@ class LyricsStateService extends ChangeNotifier {
   }
 
   void setActiveCursorByTap(int lineIndex, int nodeIndex, int slotIndex) {
+    if (_document != null &&
+        lineIndex >= 0 &&
+        lineIndex < _document!.lines.length &&
+        nodeIndex >= 0 &&
+        nodeIndex < _document!.lines[lineIndex].nodes.length) {
+      final node = _document!.lines[lineIndex].nodes[nodeIndex];
+      if (node is LyricRuby) {
+        slotIndex = _firstUntimedLaterCheck(node, slotIndex);
+      }
+    }
     final match = _allSlots
         .where(
           (s) =>
@@ -588,16 +699,18 @@ class LyricsStateService extends ChangeNotifier {
     final timeStr = LyricTimeTag.formatDuration(adjusted);
     final line = _document!.lines[slot.lineIndex];
 
+    var recordedSlotIndex = slot.slotIndex;
     if (slot.isRuby) {
       final ruby = line.nodes[slot.nodeIndex] as LyricRuby;
+      recordedSlotIndex = _firstUntimedLaterCheck(ruby, slot.slotIndex);
       final tags = ruby.rubyNodes
           .whereType<LyricTimeTag>()
           .where((tag) => tag.type != 10)
           .toList();
-      while (tags.length <= slot.slotIndex) {
+      while (tags.length <= recordedSlotIndex) {
         tags.add(LyricTimeTag(type: null, time: ''));
       }
-      tags[slot.slotIndex].time = timeStr;
+      tags[recordedSlotIndex].time = timeStr;
 
       final rubyText = ruby.rubyNodes
           .whereType<LyricText>()
@@ -627,9 +740,12 @@ class LyricsStateService extends ChangeNotifier {
         return;
       }
       final textNode = line.nodes[textIndex] as LyricText;
-      final tokens = tokenizeTextAdvanced(textNode.text);
-      if (tokens.isEmpty || tokens.first.text.isEmpty) return;
-      final baseText = tokens.first.text;
+      if (textNode.text.isEmpty) return;
+      // A check count belongs to the one character after the tag (a cell in
+      // RhythmicaLyrics), which writes the extra times as `{H|[3|..][..]}`.
+      // A whole token would pull trailing spaces and punctuation into the
+      // ruby base: `[3]Hello world` became `{Hello |...}world`.
+      final baseText = textNode.text.characters.first;
       final rightText = textNode.text.substring(baseText.length);
       final checkCount = _standaloneCheckCount(tag);
       final tags = <LyricTimeTag>[
@@ -646,8 +762,39 @@ class LyricsStateService extends ChangeNotifier {
     }
 
     _syncRawText();
+    if (recordedSlotIndex != slot.slotIndex) {
+      _activeCursor =
+          _allSlots
+              .where(
+                (s) =>
+                    s.lineIndex == slot.lineIndex &&
+                    s.nodeIndex == slot.nodeIndex &&
+                    s.slotIndex == recordedSlotIndex,
+              )
+              .firstOrNull ??
+          _activeCursor;
+    }
     if (advance) _advanceActiveCursor();
     notifyListeners();
+  }
+
+  /// The check of [ruby] that a time for check [slotIndex] has to go to.
+  ///
+  /// RhythmicaLyrics keeps the times of a ruby's second and later checks as
+  /// one list, filled in order (sakura_timetag), and its text holds no
+  /// marker for a skipped check. So a later check cannot be timed while an
+  /// earlier one (other than the first, which has its own tag) is untimed:
+  /// the time goes to the first untimed one instead.
+  int _firstUntimedLaterCheck(LyricRuby ruby, int slotIndex) {
+    if (slotIndex < 2) return slotIndex;
+    final tags = ruby.rubyNodes
+        .whereType<LyricTimeTag>()
+        .where((tag) => tag.type != 10)
+        .toList();
+    for (var index = 1; index < slotIndex; index++) {
+      if (index >= tags.length || tags[index].time.isEmpty) return index;
+    }
+    return slotIndex;
   }
 
   /// Records a Tag-10 end marker after the current active slot.
@@ -957,9 +1104,10 @@ class LyricsStateService extends ChangeNotifier {
       );
       line.nodes.replaceRange(nextIndex, targetIndex + 1, [nextRuby]);
     } else if (nextNode is LyricText) {
-      final tokens = tokenizeTextAdvanced(nextNode.text);
-      if (tokens.isEmpty || tokens.first.text.isEmpty) return;
-      final nextText = tokens.first.text;
+      if (nextNode.text.isEmpty) return;
+      // `＋` joins one character (a RhythmicaLyrics cell) at a time; a token
+      // would also pull in trailing spaces and punctuation.
+      final nextText = nextNode.text.characters.first;
       final suffix = nextNode.text.substring(nextText.length);
       nextRuby = LyricRuby(baseText: nextText, rubyNodes: [?precedingTag]);
       line.nodes.replaceRange(nextIndex, targetIndex + 1, [

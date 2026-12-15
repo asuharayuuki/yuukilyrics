@@ -118,40 +118,41 @@ class LyricRuby extends LyricNode {
       return '[${first.type}]$fullText';
     }
 
-    // An untyped, untimed `[]` only marks where a later mora would start.
-    // After the last timed tag it carries no information (morae are
-    // re-derived from the reading when they are timed), and
-    // RhythmicaLyrics cannot read it: it shows `[]` as part of the ruby.
-    // Placeholders before a timed tag still fix that tag's mora, so they stay.
-    final lastTimed = rubyNodes.lastIndexWhere(
-      (node) => node is LyricTimeTag && node.time.isNotEmpty,
-    );
+    // RhythmicaLyrics (*YOMIKARA) reads only a leading tag as the cell's
+    // own, with its check count, and every later `[mm:ss:xx]` as the time of
+    // the next check, in order. Any other bracket inside a reading, such as
+    // an untimed `[]` or a second `[1]`, is shown as part of the ruby. So
+    // later tags are written as bare times, and untimed ones (placeholders
+    // that only mark where a mora starts) are left out. Key-up `[10]` tags
+    // are written after the ruby by [endTagsToLrcString].
     final buffer = StringBuffer();
     for (var index = 0; index < rubyNodes.length; index++) {
       final node = rubyNodes[index];
-      final isTrailingPlaceholder =
-          index > lastTimed &&
-          node is LyricTimeTag &&
-          node.type == null &&
-          node.time.isEmpty;
-      if (!isTrailingPlaceholder) buffer.write(node.toLrcString());
+      if (node is! LyricTimeTag) {
+        buffer.write(node.toLrcString());
+      } else if (index == 0) {
+        if (node.type != null || node.time.isNotEmpty) {
+          buffer.write(node.toLrcString());
+        }
+      } else if (node.type != 10 && node.time.isNotEmpty) {
+        buffer.write('[${node.time}]');
+      }
     }
     return buffer.toString();
   }
 
+  /// Key-up `[10]` tags held inside the ruby, written after its `}`: inside
+  /// a reading RhythmicaLyrics would read them as text. A leading `[10]`
+  /// (a key-up check on this very character) stays in the ruby.
   String endTagsToLrcString() {
-    final hasTimedRubyTag = rubyNodes.whereType<LyricTimeTag>().any(
-      (tag) => tag.type != 10 && tag.time.isNotEmpty,
-    );
-    final hasTypedRubyTag = rubyNodes.whereType<LyricTimeTag>().any(
-      (tag) => tag.type != 10 && tag.type != null,
-    );
-    if (hasTimedRubyTag || !hasTypedRubyTag) return '';
-    return rubyNodes
-        .whereType<LyricTimeTag>()
-        .where((tag) => tag.type == 10)
-        .map((tag) => tag.toLrcString())
-        .join();
+    final buffer = StringBuffer();
+    for (var index = 1; index < rubyNodes.length; index++) {
+      final node = rubyNodes[index];
+      if (node is LyricTimeTag && node.type == 10) {
+        buffer.write(node.toLrcString());
+      }
+    }
+    return buffer.toString();
   }
 
   @override
@@ -173,6 +174,12 @@ class LyricLine {
     var index = 0;
     while (index < nodes.length) {
       final node = nodes[index];
+      // An untyped, untimed `[]` carries nothing, and RhythmicaLyrics reads
+      // it as lyric text.
+      if (node is LyricTimeTag && node.type == null && node.time.isEmpty) {
+        index++;
+        continue;
+      }
       if (node is! LyricRuby || !node.joinNext) {
         buffer.write(node.toLrcString());
         index++;

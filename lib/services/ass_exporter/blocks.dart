@@ -283,16 +283,12 @@ List<AssBlock> _groupLinesIntoBlocks(
 
           if (widthBefore > 0 && widthBefore <= maxLineW) {
             double score = atom.cost + (widthBefore - targetW).abs() * 0.2;
-            debugPrint(
-              'Atom text: ${atom.textChar}, cost: ${atom.cost}, widthBefore: $widthBefore, score: $score, targetW: $targetW',
-            );
             if (score < bestScore) {
               bestScore = score;
               bestIndex = i;
             }
           }
         }
-        debugPrint('Selected bestIndex: $bestIndex, bestScore: $bestScore');
 
         if (bestIndex == -1) {
           for (int i = 0; i < remainingAtoms.length; i++) {

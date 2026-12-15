@@ -5,13 +5,12 @@ import 'package:yuukilyrics/parser/lrc_parser.dart';
 void main() {
   group('ruby round-trip', () {
     for (final source in [
-      // A second typed check must survive; collapsing gave `[1]かんじ`,
-      // silently dropping a check.
+      // As in RhythmicaLyrics, a typed tag after the first is part of the
+      // reading, so neither text is lost.
       '{漢字|[1]かん[1]じ}',
-      // Text before the first tag must not be moved behind it.
       '{漢字|かん[1]じ}',
       '{漢字|[2]かんじ}',
-      '{漢字|[1|00:01:00]かん[00:01:50]じ}',
+      '{漢字|[2|00:01:00]か[00:01:50]んじ}',
       '{漢字|[1]かん＋[1]じ}',
     ]) {
       test(source, () {

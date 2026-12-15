@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yuukilyrics/models/lyric_ast.dart';
-import 'package:yuukilyrics/parser/lrc_parser.dart';
 import 'package:yuukilyrics/services/lyrics_state_service.dart';
 import 'package:yuukilyrics/services/morae.dart';
 
@@ -65,8 +64,9 @@ void main() {
     test('a partly timed multi-check word', () {
       final steps = _tagAll('[3]Hello');
       expect(steps, everyElement(isNot(contains('[]'))));
-      expect(steps[1], '{Hello|[3|00:00:77][00:01:77]}');
-      expect(steps.last, '{Hello|[3|00:00:77][00:01:77][00:02:77]}');
+      // The checks belong to the first character, as in RhythmicaLyrics.
+      expect(steps[1], '{H|[3|00:00:77][00:01:77]}ello');
+      expect(steps.last, '{H|[3|00:00:77][00:01:77][00:02:77]}ello');
     });
 
     test('a partly timed ruby', () {
@@ -74,9 +74,31 @@ void main() {
       expect(steps.last, '{漢字|[3|00:00:77]か[00:01:77]んじ}');
     });
 
-    test('a placeholder before a timed mora is kept', () {
-      final ruby = LrcParser.parseLine('{漢字|[3]か[]ん[00:02:00]じ}');
-      expect(ruby.toLrcString(), '{漢字|[3]か[]ん[00:02:00]じ}');
+    test('no placeholder is written before a timed mora either', () {
+      // RhythmicaLyrics has no marker for a skipped check: its later times
+      // are one ordered list. A placeholder would be read as ruby text.
+      final ruby = LyricRuby(
+        baseText: '漢字',
+        rubyNodes: [
+          LyricTimeTag(type: 3, time: ''),
+          LyricText('か'),
+          LyricTimeTag(time: '00:01:00'),
+          LyricText('ん'),
+          LyricTimeTag(time: ''),
+          LyricText('じ'),
+        ],
+      );
+      expect(ruby.toLrcString(), '{漢字|[3]か[00:01:00]んじ}');
+    });
+
+    test('a later check cannot be timed while an earlier one is not', () {
+      final state = LyricsStateService()..loadLrcText('{漢字|[3]かんじ}');
+      addTearDown(state.dispose);
+      state.setActiveCursorByTap(0, 0, 2);
+      expect(state.activeCursor?.slotIndex, 1);
+      state.recordTimestamp(const Duration(seconds: 2));
+      expect(state.rawText, '{漢字|[3]か[00:01:77]んじ}');
+      expect(state.activeCursor?.slotIndex, 2);
     });
 
     test('trailing placeholders are dropped', () {
