@@ -128,15 +128,18 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
 
   void _addStop() {
     final selected = _stops[_activeEndpoint];
-    final nextPosition = _activeEndpoint + 1 < _stops.length
-        ? _stops[_activeEndpoint + 1].position
-        : 1.0;
-    final position = (selected.position + nextPosition) / 2;
+    // Halfway to the next stop; from the last stop, halfway back to the one
+    // before it, since nothing follows 100%.
+    final isLast = _activeEndpoint + 1 >= _stops.length;
+    final neighborPosition = isLast
+        ? (_activeEndpoint > 0 ? _stops[_activeEndpoint - 1].position : 0.0)
+        : _stops[_activeEndpoint + 1].position;
+    final position = (selected.position + neighborPosition) / 2;
+    final added = AssColorStop(position: position, color: selected.color);
     setState(() {
-      _stops.add(AssColorStop(position: position, color: selected.color));
-      _stops.sort((a, b) => a.position.compareTo(b.position));
-      _activeEndpoint = _stops.indexWhere((stop) => stop.position == position);
+      _stops.add(added);
       _syncEndpointColors();
+      _activeEndpoint = _stops.indexOf(added);
       _hexController.text = _colorToHex(_activeColor());
     });
   }

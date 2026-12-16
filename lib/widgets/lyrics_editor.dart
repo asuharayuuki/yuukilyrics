@@ -1166,9 +1166,19 @@ class _LyricsEditorState extends State<LyricsEditor> {
   }
 
   List<_ColoredTextSegment> _splitColorMarkers(String text) {
-    final presets = widget.colorPresetLibrary.activePresets.toList()
-      ..sort((a, b) => b.name.length.compareTo(a.name.length));
-    if (text.isEmpty || presets.isEmpty) {
+    // Longest first; among equal names the earlier one wins, as in the ASS
+    // exporter. List.sort is not guaranteed to be stable.
+    final presets =
+        [
+          for (final (index, preset)
+              in widget.colorPresetLibrary.activePresets.indexed)
+            (index: index, preset: preset),
+        ]..sort((a, b) {
+          final byLength = b.preset.name.length.compareTo(a.preset.name.length);
+          return byLength != 0 ? byLength : a.index.compareTo(b.index);
+        });
+    final ordered = [for (final entry in presets) entry.preset];
+    if (text.isEmpty || ordered.isEmpty) {
       return [_ColoredTextSegment(text: text, sourceOffset: 0)];
     }
 
@@ -1177,7 +1187,7 @@ class _LyricsEditorState extends State<LyricsEditor> {
     while (cursor < text.length) {
       ColorPresetAsset? nextPreset;
       var nextOffset = text.length;
-      for (final preset in presets) {
+      for (final preset in ordered) {
         final offset = text.indexOf(preset.name, cursor);
         if (offset >= 0 && offset < nextOffset) {
           nextPreset = preset;

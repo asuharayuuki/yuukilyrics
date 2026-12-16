@@ -136,7 +136,7 @@ class AssExporter {
         LyricLine(
           nodes: [
             LyricTimeTag(time: '00:02:00'),
-            if (previewSinger != null) LyricText(previewSinger.prefix),
+            if (previewSinger != null) LyricText(previewSinger.prefix.trim()),
             ruby('明日', 'あした', '00:02:00'),
             LyricText('の'),
             ruby('街道', 'かいどう', '00:03:00'),
@@ -228,7 +228,13 @@ class AssExporter {
       latinFont: latinFont,
       fadeLyricLines: rawSettings.fadeLyricLines,
       isBold: rawSettings.isBold,
-      singerColors: rawSettings.singerColors,
+      // Markers are matched trimmed, as the lyrics editor shows them: a stray
+      // space in a singer name must not stop it from matching, and a name
+      // that is only spaces must not turn every space into a marker.
+      singerColors: [
+        for (final singer in rawSettings.singerColors)
+          singer.copy()..prefix = singer.prefix.trim(),
+      ],
       showSingerPrefixesInAss: rawSettings.showSingerPrefixesInAss,
       sungTextColor: rawSettings.sungTextColor,
       sungOutlineColor: rawSettings.sungOutlineColor,
@@ -319,9 +325,12 @@ class AssExporter {
         sortedSingers.add(_SingerPrefixMatch(index, singer));
       }
     }
-    sortedSingers.sort(
-      (a, b) => b.singer.prefix.length.compareTo(a.singer.prefix.length),
-    );
+    // Longest first; among equal names the earlier row wins, as in the
+    // lyrics editor. List.sort is not guaranteed to be stable.
+    sortedSingers.sort((a, b) {
+      final byLength = b.singer.prefix.length.compareTo(a.singer.prefix.length);
+      return byLength != 0 ? byLength : a.singerIndex.compareTo(b.singerIndex);
+    });
 
     final renderLines = <LyricLine>[];
     for (final sourceLine in doc.lines) {
