@@ -224,6 +224,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
   late TextEditingController _resolutionController;
   final TextEditingController _widthController = TextEditingController();
   bool _isExporting = false;
+  bool _isOpeningPreview = false;
   String? _previewFontFamily;
 
   String? get _customFontPath => _pageState._customFontPath;
@@ -428,7 +429,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
         centerTitle: false,
         actions: [
           IconButton(
-            onPressed: canPreview ? _previewAss : null,
+            onPressed: canPreview && !_isOpeningPreview ? _previewAss : null,
             icon: const Icon(Icons.play_circle_outline),
             tooltip: context.l10n.preview,
           ),
@@ -2146,29 +2147,48 @@ class _AssExportScreenState extends State<AssExportScreen> {
 
   Future<void> _previewAss() async {
     if (widget.mediaFilePath == null || widget.document == null) return;
+    // A second tap while the subtitles and fonts are prepared would open the
+    // preview twice.
+    if (_isOpeningPreview) return;
+    setState(() => _isOpeningPreview = true);
 
-    // Generate temp ASS file
-    await widget.avatarLibrary.refresh();
-    if (!mounted) return;
-    final settings = _getCurrentSettings();
+    File tempFile;
+    String fontSandboxDir;
+    try {
+      await widget.avatarLibrary.refresh();
+      if (!mounted) return;
+      final settings = _getCurrentSettings();
 
-    final assContent = await AssExporter.generateAss(
-      widget.document!,
-      settings,
-    );
+      final assContent = await AssExporter.generateAss(
+        widget.document!,
+        settings,
+      );
 
-    final tempDir = await getTemporaryDirectory();
-    final tempFile = File('${tempDir.path}/preview_temp.ass');
-    await tempFile.writeAsString(assContent);
+      final tempDir = await getTemporaryDirectory();
+      tempFile = File('${tempDir.path}/preview_temp.ass');
+      await tempFile.writeAsString(assContent);
 
-    String? fontSandboxDir;
-    final fontService = FontService();
-    await fontService.prepareFontForRendering(
-      fontFilePath: settings.customFontPath,
-      faceIndex: settings.fontFaceIndex,
-      latinFont: settings.latinFont,
-    );
-    fontSandboxDir = await fontService.getSandboxFontsDir();
+      final fontService = FontService();
+      await fontService.prepareFontForRendering(
+        fontFilePath: settings.customFontPath,
+        faceIndex: settings.fontFaceIndex,
+        latinFont: settings.latinFont,
+      );
+      fontSandboxDir = await fontService.getSandboxFontsDir();
+    } catch (error) {
+      // For example, a selected font file that was removed or renamed.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.l10n.previewLoadFailed(error)),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _isOpeningPreview = false);
+    }
 
     if (mounted) {
       await Navigator.push(

@@ -15,13 +15,34 @@ class FontService {
   String? sandboxFontPath;
   String? extractedFontName;
 
+  /// Where the fonts for one render are written. It is rebuilt for every
+  /// preview and export, so it lives in the temporary directory rather than
+  /// in Documents, which desktop users see and the iOS Files app shows.
   Future<String> getSandboxFontsDir() async {
-    final dir = await getApplicationDocumentsDirectory();
+    final dir = await getTemporaryDirectory();
     final fontsDir = Directory(p.join(dir.path, 'yuuki_fonts_sandbox'));
+    await _removeLegacySandbox(fontsDir.path);
     if (!await fontsDir.exists()) {
       await fontsDir.create(recursive: true);
     }
     return fontsDir.path;
+  }
+
+  static bool _legacySandboxChecked = false;
+
+  /// Removes the sandbox earlier versions kept in Documents, unless that is
+  /// where [currentPath] already is.
+  static Future<void> _removeLegacySandbox(String currentPath) async {
+    if (_legacySandboxChecked) return;
+    _legacySandboxChecked = true;
+    try {
+      final documents = await getApplicationDocumentsDirectory();
+      final legacy = Directory(p.join(documents.path, 'yuuki_fonts_sandbox'));
+      if (p.equals(legacy.path, currentPath)) return;
+      if (await legacy.exists()) await legacy.delete(recursive: true);
+    } catch (_) {
+      // Leftover font copies are harmless.
+    }
   }
 
   Future<OpenTypeFontFile> inspectFontFile(String fontFilePath) async {

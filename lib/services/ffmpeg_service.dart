@@ -133,6 +133,46 @@ class FfmpegService {
     return (elapsedSec / totalSec).clamp(0.0, 1.0);
   }
 
+  static final _audioCodecPattern = RegExp(r'Stream #[^\n]*?Audio: (\w+)');
+
+  /// Returns the codec of the first audio stream, or null when there is no
+  /// audio stream or it cannot be read.
+  Future<String?> getAudioCodec(String mediaPath) async {
+    try {
+      if (isWindows) {
+        final ffmpeg = await windowsFfmpegPath;
+        final result = await Process.run(ffmpeg, ['-i', mediaPath]);
+        return _audioCodecPattern
+            .firstMatch(result.stderr.toString())
+            ?.group(1)
+            ?.toLowerCase();
+      }
+      final session = await FFprobeKit.getMediaInformation(mediaPath);
+      for (final stream
+          in session.getMediaInformation()?.getStreams() ?? const []) {
+        if (stream.getType() == 'audio') {
+          return stream.getCodec()?.toLowerCase();
+        }
+      }
+    } catch (error) {
+      debugPrint('Could not read the audio codec: $error');
+    }
+    return null;
+  }
+
+  /// Audio codecs that MP4 holds and common players (including the iOS and
+  /// Android galleries) play, so they can be copied without re-encoding.
+  static const _mp4CopyableAudioCodecs = {'aac', 'mp3', 'ac3', 'eac3', 'alac'};
+
+  /// Audio arguments for the MP4 output. Other codecs (Vorbis or Opus from
+  /// WebM and MKV, WMA, PCM from AVI and so on) cannot be copied into MP4,
+  /// or would not play, so they are re-encoded to AAC.
+  @visibleForTesting
+  static List<String> audioArgsFor(String? sourceCodec) =>
+      _mp4CopyableAudioCodecs.contains(sourceCodec)
+      ? const ['-c:a', 'copy']
+      : const ['-c:a', 'aac', '-b:a', '192k'];
+
   Future<({int width, int height})?> getVideoResolution(
     String videoPath,
   ) async {
@@ -402,6 +442,8 @@ class FfmpegService {
 
     final totalDuration = await getVideoDurationSec(videoPath);
     throwIfCancelled();
+    final audioArgs = audioArgsFor(await getAudioCodec(videoPath));
+    throwIfCancelled();
 
     // Detect the best available encoder for this device
     final detected = await detectBestEncoder(preferHwAccel: useHwAccel);
@@ -438,7 +480,7 @@ class FfmpegService {
       '-map', '0:a?',
       '-c:v', encoder,
       ...qualityArgs,
-      '-c:a', 'copy',
+      ...audioArgs,
       '-movflags', '+faststart', // Enable streaming-compatible layout
       outputPath,
     ];

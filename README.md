@@ -21,7 +21,7 @@ Choose the package for your device from the release page.
 ### FFmpeg
 
 - **Windows:** Install an [FFmpeg](https://ffmpeg.org/download.html) build with libass and add it to `PATH`. The official ZIP does not include a standalone `ffmpeg.exe`. Waveform extraction, ASS style previews, and video export use this executable.
-- **macOS and Linux:** Install `ffmpeg` and make sure the app can find it on `PATH` for waveform extraction. ASS style previews and video export use the bundled FFmpegKit runtime.
+- **macOS and Linux:** Waveform extraction, ASS style previews, and video export use the bundled FFmpegKit runtime. If waveform extraction fails with it, the app falls back to an `ffmpeg` it can find on `PATH`.
 - **Android and iOS:** FFmpegKit is included. No separate FFmpeg installation is needed.
 
 ## Quick start

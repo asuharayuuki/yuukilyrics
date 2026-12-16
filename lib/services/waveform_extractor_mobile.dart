@@ -6,8 +6,8 @@ import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 
 import '../services/waveform_extractor.dart';
 
-/// Mobile waveform extractor using FFmpegKit.
-/// Used on Android and iOS platforms.
+/// Waveform extractor using the bundled FFmpegKit.
+/// Used on Android and iOS, and first on macOS and Linux.
 class MobileWaveformExtractor {
   static Future<WaveformData?> extract(
     String mediaPath,

@@ -18,10 +18,20 @@ class WaveformExtractorRouter {
         sampleRate,
         samplesPerPixel,
       );
-    } else {
-      // Desktop: use system ffmpeg
-      return _extractWithSystemFfmpeg(mediaPath, sampleRate, samplesPerPixel);
     }
+    if (Platform.isMacOS || Platform.isLinux) {
+      // The bundled FFmpegKit also renders previews and exports here. An app
+      // opened from Finder does not get the shell's PATH, so a Homebrew
+      // ffmpeg would not be found; the system ffmpeg is only the fallback.
+      final waveform = await MobileWaveformExtractor.extract(
+        mediaPath,
+        sampleRate,
+        samplesPerPixel,
+      );
+      if (waveform != null) return waveform;
+    }
+    // Windows, and the fallback elsewhere: use the ffmpeg executable.
+    return _extractWithSystemFfmpeg(mediaPath, sampleRate, samplesPerPixel);
   }
 
   static Future<WaveformData?> _extractWithSystemFfmpeg(

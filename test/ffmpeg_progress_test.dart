@@ -44,4 +44,23 @@ void main() {
   test('parseTimestamp keeps fractional seconds', () {
     expect(FfmpegService.parseTimestamp('01', '02', '03.50'), 3723.5);
   });
+
+  group('audioArgsFor', () {
+    test('copies audio that MP4 holds and players support', () {
+      for (final codec in ['aac', 'mp3', 'ac3', 'eac3', 'alac']) {
+        expect(FfmpegService.audioArgsFor(codec), ['-c:a', 'copy']);
+      }
+    });
+
+    test('re-encodes other or unknown audio to AAC', () {
+      for (final codec in ['vorbis', 'opus', 'wmav2', 'pcm_s16le', null]) {
+        expect(FfmpegService.audioArgsFor(codec), [
+          '-c:a',
+          'aac',
+          '-b:a',
+          '192k',
+        ]);
+      }
+    });
+  });
 }

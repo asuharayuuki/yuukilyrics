@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -280,7 +281,34 @@ class TypographySettingsService {
     if (!await file.exists()) return null;
     final decoded = jsonDecode(await file.readAsString());
     if (decoded is! Map<String, dynamic>) return null;
+    final fontsDirectory = p.join(p.dirname(file.path), 'fonts');
+    decoded['customFontPath'] = await relocateFontPath(
+      decoded['customFontPath'],
+      fontsDirectory,
+    );
+    final latinFont = decoded['latinFont'];
+    if (latinFont is Map<String, dynamic>) {
+      latinFont['path'] = await relocateFontPath(
+        latinFont['path'],
+        fontsDirectory,
+      );
+    }
     return TypographySettingsData.fromJson(decoded, fallback: fallback);
+  }
+
+  /// Fonts are stored by absolute path, but on iOS the app's folder moves
+  /// with every app update, so a saved path to a library font goes stale.
+  /// When [savedPath] no longer exists and the font library in
+  /// [fontsDirectory] has a file of that name, that file is used instead.
+  @visibleForTesting
+  static Future<Object?> relocateFontPath(
+    Object? savedPath,
+    String fontsDirectory,
+  ) async {
+    if (savedPath is! String || savedPath.isEmpty) return savedPath;
+    if (await File(savedPath).exists()) return savedPath;
+    final candidate = p.join(fontsDirectory, p.basename(savedPath));
+    return await File(candidate).exists() ? candidate : savedPath;
   }
 
   Future<void> save(TypographySettingsData settings) async {
