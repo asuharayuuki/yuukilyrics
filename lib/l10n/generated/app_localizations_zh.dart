@@ -1054,4 +1054,8 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lyricsTextEditHint => '输入歌词';
+
+  @override
+  String get previewNotWideNotice =>
+      '此视频不是 16:9。预览中歌词会缩小以适应画面；导出的视频会添加黑边变为 16:9，歌词为正常大小。';
 }

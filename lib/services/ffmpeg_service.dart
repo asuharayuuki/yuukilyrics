@@ -429,11 +429,30 @@ class FfmpegService {
         .replaceAll("'", r"\\'");
   }
 
-  /// Drops the last column or row of a video with an odd width or height.
-  /// H.264 in yuv420p needs even sizes, and encoders refuse to start
-  /// otherwise. Even sizes pass through unchanged.
+  // Within 1% of 16:9 (854x480, 1366x768, 1920x1088) counts as 16:9.
+  static const _isWide = 'lt(abs(iw/ih*9/16-1),0.01)';
+
+  // A tall video keeps its long side: 1080x1920 fits into 1920x1080 rather
+  // than growing to 3414x1920, which hardware encoders may refuse.
+  static const _fitScale =
+      'if($_isWide,1,min(1,max(max(iw,ih),1920)/max(iw,ih*16/9)))';
+
+  /// Prepares the picture for the subtitles, which are laid out for 16:9:
+  /// on any other shape their characters would overlap.
+  ///
+  ///  * crop: H.264 in yuv420p needs an even width and height.
+  ///  * scale, setsar: make pixels square, so 16:9 is 16:9 as displayed.
+  ///  * scale, pad: add black bars to 16:9 around the centered picture.
+  ///
+  /// Every step leaves an even-sized 16:9 video as it is.
   @visibleForTesting
-  static const evenSizeFilter = 'crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0';
+  static const frameFilter =
+      'crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0,'
+      "scale=w='trunc(iw*sar/2)*2':h=ih,setsar=1,"
+      "scale=w='trunc(iw*$_fitScale/2)*2':h='trunc(ih*$_fitScale/2)*2',"
+      "pad=w='if($_isWide,iw,ceil(max(iw,ih*16/9)/2)*2)':"
+      "h='if($_isWide,ih,ceil(max(ih,iw*9/16)/2)*2)':"
+      "x='(ow-iw)/2':y='(oh-ih)/2':color=black,setsar=1";
 
   Future<void> exportVideo({
     required String videoPath,
@@ -441,7 +460,6 @@ class FfmpegService {
     required String fontSandboxDir,
     required String outputPath,
     required bool useHwAccel,
-    required bool padVideo,
     required Function(double) onProgress,
     Function(String)? onEncoderDetected,
   }) async {
@@ -468,17 +486,9 @@ class FfmpegService {
 
     String finalAssPath = _escapeFilterPath(assPath);
     String finalFontsDir = _escapeFilterPath(fontSandboxDir);
-    String filterGraph = '';
-
-    if (padVideo) {
-      // Dynamic padding to 16:9, preserving original resolution and ensuring even dimensions
-      filterGraph =
-          '[0:v]pad=width=\'ceil(max(iw\\,ih*16/9)/2)*2\':height=\'ceil(max(ih\\,iw*9/16)/2)*2\':x=-1:y=-1[padded];[padded]ass=f=$finalAssPath:fontsdir=$finalFontsDir,format=yuv420p[out]';
-    } else {
-      filterGraph =
-          '[0:v]$evenSizeFilter,'
-          'ass=f=$finalAssPath:fontsdir=$finalFontsDir,format=yuv420p[out]';
-    }
+    final filterGraph =
+        '[0:v]$frameFilter,'
+        'ass=f=$finalAssPath:fontsdir=$finalFontsDir,format=yuv420p[out]';
 
     // Build the full argument list
     final qualityArgs = _buildQualityArgs(encoder);

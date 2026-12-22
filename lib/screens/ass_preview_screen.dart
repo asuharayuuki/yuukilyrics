@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'dart:async';
+import 'dart:io';
 
 import '../l10n/l10n.dart';
+import '../services/ass_frame_fit.dart';
+import '../utils/constants.dart';
 
 class AssPreviewScreen extends StatefulWidget {
   final String mediaPath;
@@ -87,6 +90,21 @@ class _AssPreviewScreenState extends State<AssPreviewScreen> {
 
       await player.open(Media(widget.mediaPath), play: false);
       if (_isClosing) return;
+      final aspect = await _pictureAspect();
+      if (_isClosing) return;
+      if (aspect != null && !AssFrameFit.isWide(aspect)) {
+        final file = File(widget.assFilePath);
+        await file.writeAsString(
+          AssFrameFit.apply(await file.readAsString(), aspect),
+        );
+        if (!mounted || _isClosing) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.l10n.previewNotWideNotice),
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
       await player.setSubtitleTrack(
         SubtitleTrack.uri(Uri.file(widget.assFilePath).toString()),
       );
@@ -102,6 +120,28 @@ class _AssPreviewScreenState extends State<AssPreviewScreen> {
         );
       }
     }
+  }
+
+  /// Width divided by height of the picture as displayed, or null for media
+  /// without one.
+  Future<double?> _pictureAspect() async {
+    double? aspectOf(VideoParams params) {
+      final width = params.dw ?? 0;
+      final height = params.dh ?? 0;
+      if (width <= 0 || height <= 0) return null;
+      final isTurned = (params.rotate ?? 0) % 180 != 0;
+      return isTurned ? height / width : width / height;
+    }
+
+    final known = aspectOf(player.state.videoParams);
+    if (known != null) return known;
+    // They arrive with the first decoded frame, and never for audio files.
+    final extension = widget.mediaPath.split('.').last.toLowerCase();
+    if (!kVideoExtensions.contains(extension)) return null;
+    return player.stream.videoParams
+        .map(aspectOf)
+        .firstWhere((aspect) => aspect != null, orElse: () => null)
+        .timeout(const Duration(seconds: 3), onTimeout: () => null);
   }
 
   @override

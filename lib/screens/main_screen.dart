@@ -700,7 +700,6 @@ class _MainScreenState extends State<MainScreen> {
         fontSandboxDir: sandboxDir,
         outputPath: outputPath,
         useHwAccel: true,
-        padVideo: false,
         onEncoderDetected: (codec) {
           if (!isCancelled) codecNotifier.value = codec;
         },

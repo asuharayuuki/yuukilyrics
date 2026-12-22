@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yuukilyrics/services/ffmpeg_service.dart';
 
@@ -68,5 +70,52 @@ void main() {
         ]);
       }
     });
+  });
+
+  group('frameFilter', () {
+    // Runs the real filter where ffmpeg is installed.
+    final hasFfmpeg = () {
+      try {
+        return Process.runSync('ffmpeg', ['-version']).exitCode == 0;
+      } on ProcessException {
+        return false;
+      }
+    }();
+
+    String outputSize(String size) {
+      final result = Process.runSync('ffmpeg', [
+        '-hide_banner',
+        ...['-f', 'lavfi', '-i', 'color=s=$size:d=0.1,format=yuv444p'],
+        ...['-vf', FfmpegService.frameFilter],
+        ...['-c:v', 'rawvideo', '-f', 'null', '-'],
+      ]);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      final output = '${result.stderr}'.split('Output #0').last;
+      return RegExp(r'Video:.*? ([1-9]\d+x\d+)').firstMatch(output)![1]!;
+    }
+
+    test('keeps 16:9 and adds bars to other shapes', () {
+      expect(
+        {
+          for (final size in [
+            '1920x1080',
+            '1366x768',
+            '853x479',
+            '640x480',
+            '1080x1920',
+            '2560x1080',
+          ])
+            size: outputSize(size),
+        },
+        {
+          '1920x1080': '1920x1080',
+          '1366x768': '1366x768',
+          '853x479': '852x478',
+          '640x480': '854x480',
+          '1080x1920': '1920x1080',
+          '2560x1080': '2560x1440',
+        },
+      );
+    }, skip: hasFfmpeg ? false : 'ffmpeg is not installed');
   });
 }

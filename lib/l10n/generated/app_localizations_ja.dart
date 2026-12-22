@@ -1055,4 +1055,8 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lyricsTextEditHint => '歌詞を入力';
+
+  @override
+  String get previewNotWideNotice =>
+      'この動画は 16:9 ではありません。プレビューでは歌詞を縮めて動画に収めています。書き出す動画は黒い帯を足して 16:9 になり、歌詞は通常の大きさになります。';
 }

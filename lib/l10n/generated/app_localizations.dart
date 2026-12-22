@@ -1912,6 +1912,12 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'歌詞を入力'**
   String get lyricsTextEditHint;
+
+  /// No description provided for @previewNotWideNotice.
+  ///
+  /// In ja, this message translates to:
+  /// **'この動画は 16:9 ではありません。プレビューでは歌詞を縮めて動画に収めています。書き出す動画は黒い帯を足して 16:9 になり、歌詞は通常の大きさになります。'**
+  String get previewNotWideNotice;
 }
 
 class _AppLocalizationsDelegate
