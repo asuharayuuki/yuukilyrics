@@ -193,8 +193,8 @@ void main() {
     }
 
     const joined = '{日本|[1]に＋[1]ほん}';
-    expect(toggled('${joined}あい', 2), '{日本|[1]に＋[1]ほん}Aあい');
-    expect(toggled('${joined}あい', 2, 1), '{日本|[1]に＋[1]ほん}あAい');
+    expect(toggled('$joinedあい', 2), '{日本|[1]に＋[1]ほん}Aあい');
+    expect(toggled('$joinedあい', 2, 1), '{日本|[1]に＋[1]ほん}あAい');
     expect(toggled('$joined{語|[1]ご}', 2), '{日本|[1]に＋[1]ほん}A{語|[1]ご}');
     expect(toggled(joined, 0), 'A$joined');
   });
