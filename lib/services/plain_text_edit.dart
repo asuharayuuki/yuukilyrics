@@ -33,24 +33,39 @@ class PlainTextEdit {
 
   /// Applies the change from the plain text of [document] to [newText].
   ///
-  /// The change is taken as one replaced range (the longest common prefix
-  /// and suffix stay), which is what a single keystroke, paste, IME commit
-  /// or cut produces. Returns null when the text is unchanged.
-  static LyricDocument? apply(LyricDocument document, String newText) {
+  /// The change is taken as one replaced range, which is what a single
+  /// keystroke, paste, IME commit or cut produces. The text alone does not
+  /// say which `あ` of `ああ` was deleted, so [caret], the caret in [newText]
+  /// after the edit, settles it: the text behind the caret was not edited.
+  /// Without it the longest common prefix is kept. Returns null when the
+  /// text is unchanged.
+  static LyricDocument? apply(
+    LyricDocument document,
+    String newText, {
+    int? caret,
+  }) {
     final items = _flatten(document);
     final oldText = _plainOf(items);
     if (oldText == newText) return null;
 
-    var prefix = 0;
-    final maxPrefix = oldText.length < newText.length
+    final shorter = oldText.length < newText.length
         ? oldText.length
         : newText.length;
-    while (prefix < maxPrefix &&
+    // Ignored when the text behind the caret did change after all, as with
+    // an edit that did not come from the caret.
+    var suffix = 0;
+    if (caret != null && caret >= 0 && caret <= newText.length) {
+      final behind = newText.length - caret;
+      if (behind <= shorter && oldText.endsWith(newText.substring(caret))) {
+        suffix = behind;
+      }
+    }
+    var prefix = 0;
+    while (prefix < shorter - suffix &&
         oldText.codeUnitAt(prefix) == newText.codeUnitAt(prefix)) {
       prefix++;
     }
-    var suffix = 0;
-    while (suffix < maxPrefix - prefix &&
+    while (suffix < shorter - prefix &&
         oldText.codeUnitAt(oldText.length - 1 - suffix) ==
             newText.codeUnitAt(newText.length - 1 - suffix)) {
       suffix++;
@@ -136,8 +151,9 @@ class PlainTextEdit {
 
   /// Splits [items] into timing runs. A run starts at the tags that time it
   /// (consecutive tags share the run), or at a ruby, which carries its own
-  /// tags, and takes the characters up to the next such start; a key-up
-  /// `[10]` belongs to the run it closes. Line breaks end every run.
+  /// tags, and takes the characters up to the next such start. A key-up
+  /// `[10]` belongs to the run it closes; characters after it start a new,
+  /// untimed run. Line breaks end every run.
   static List<_Group> _groups(List<_Item> items) {
     final groups = <_Group>[];
     var current = _Group();
@@ -147,21 +163,26 @@ class PlainTextEdit {
     }
 
     LyricRuby? currentRuby;
+    var closed = false;
     for (final item in items) {
       switch (item) {
         case _Break():
           startNew();
           currentRuby = null;
+          closed = false;
         case _Tag(:final tag) when tag.type == 10:
           current.tags.add(item);
+          closed = current.chars.isNotEmpty;
         case _Tag() || _EmptyRuby():
           if (current.chars.isNotEmpty) startNew();
           current.tags.add(item);
           currentRuby = null;
+          closed = false;
         case _Char(:final ruby):
-          if (ruby != null && ruby != currentRuby) {
+          if (closed || (ruby != null && ruby != currentRuby)) {
             if (current.chars.isNotEmpty) startNew();
             currentRuby = ruby;
+            closed = false;
           }
           current.chars.add(item);
       }

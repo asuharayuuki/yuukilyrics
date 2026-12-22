@@ -7,6 +7,10 @@ class WaveformData {
   final Duration duration;
 
   WaveformData({required this.samples, required this.duration});
+
+  /// For media whose waveform cannot be read, such as a video without
+  /// sound. The timeline stays blank but can still be dragged to seek.
+  WaveformData.empty() : samples = Float32List(0), duration = Duration.zero;
 }
 
 class WaveformExtractor {

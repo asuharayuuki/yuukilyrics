@@ -182,4 +182,20 @@ void main() {
       expect(colors, {'歌': _redAss});
     });
   });
+
+  test('a marker lands before the selected cell after joined ruby', () {
+    String toggled(String raw, int nodeIndex, [int charOffset = 0]) {
+      final state = LyricsStateService()..loadLrcText(raw);
+      addTearDown(state.dispose);
+      state.setSelection(0, nodeIndex, charOffset);
+      expect(state.togglePrefixBeforeSelection('A', ['A']), isTrue);
+      return state.rawText;
+    }
+
+    const joined = '{日本|[1]に＋[1]ほん}';
+    expect(toggled('${joined}あい', 2), '{日本|[1]に＋[1]ほん}Aあい');
+    expect(toggled('${joined}あい', 2, 1), '{日本|[1]に＋[1]ほん}あAい');
+    expect(toggled('$joined{語|[1]ご}', 2), '{日本|[1]に＋[1]ほん}A{語|[1]ご}');
+    expect(toggled(joined, 0), 'A$joined');
+  });
 }

@@ -79,4 +79,16 @@ void main() {
     expect(ass, contains('&H00563412&'));
     expect(ass, isNot(contains('&H00214365&')));
   });
+
+  test('a line without any time is not drawn', () async {
+    final document = LyricDocument(
+      lines: [
+        LyricLine(nodes: [LyricText('題')]),
+        ..._line('あ').lines,
+      ],
+    );
+    final ass = await AssExporter.generateAss(document, _settings([]));
+    expect(_dialogues(ass).where((line) => line.endsWith('題')), isEmpty);
+    expect(_dialogues(ass).where((line) => line.endsWith('あ')), isNotEmpty);
+  });
 }

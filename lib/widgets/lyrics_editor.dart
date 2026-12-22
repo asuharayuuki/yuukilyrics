@@ -247,12 +247,10 @@ class _LyricsEditorState extends State<LyricsEditor> {
     int offset = 0;
     for (int i = 0; i < doc.lines.length; i++) {
       if (i == lineIndex) {
-        final line = doc.lines[i];
-        for (int j = 0; j < line.nodes.length; j++) {
-          if (j == nodeIndex) return offset;
-          offset += line.nodes[j].toLrcString().length;
-        }
-        return offset;
+        final nodeOffsets = doc.lines[i].lrcNodeOffsets();
+        return nodeIndex < nodeOffsets.length
+            ? offset + nodeOffsets[nodeIndex]
+            : offset + doc.lines[i].toLrcString().length;
       } else {
         offset += doc.lines[i].toLrcString().length + 1; // +1 for \n
       }
@@ -268,13 +266,22 @@ class _LyricsEditorState extends State<LyricsEditor> {
       if (offset + lineStr.length + 1 > targetOffset) {
         // Target is in this line
         final line = doc.lines[i];
-        for (int j = 0; j < line.nodes.length; j++) {
-          final nodeStr = line.nodes[j].toLrcString();
-          if (offset + nodeStr.length > targetOffset ||
-              j == line.nodes.length - 1) {
-            return [i, j];
+        final nodeOffsets = line.lrcNodeOffsets();
+        for (int j = 0; j < nodeOffsets.length; j++) {
+          final nodeEnd = j + 1 < nodeOffsets.length
+              ? nodeOffsets[j + 1]
+              : lineStr.length;
+          if (offset + nodeEnd > targetOffset || j == nodeOffsets.length - 1) {
+            // Joined units are one cell, selected by its first unit.
+            var first = j;
+            while (first > 0 &&
+                line.nodes[first] is LyricRuby &&
+                nodeOffsets[first - 1] == nodeOffsets[j] &&
+                line.nodes[first - 1] is LyricRuby) {
+              first--;
+            }
+            return [i, first];
           }
-          offset += nodeStr.length;
         }
         return [i, 0];
       }

@@ -210,11 +210,13 @@ class LyricsStateService extends ChangeNotifier {
       _document == null ? '' : PlainTextEdit.plainTextOf(_document!);
 
   /// Applies an edit made in lyrics-only text editing (see [PlainTextEdit]).
-  /// Returns whether the document changed.
-  bool updateFromPlainText(String text) {
+  /// [caret] is the caret in [text] after the edit; it tells which of
+  /// several equal characters was edited. Returns whether the document
+  /// changed.
+  bool updateFromPlainText(String text, {int? caret}) {
     final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
     final current = _document ?? LrcParser.parseDocument('');
-    final next = PlainTextEdit.apply(current, normalized);
+    final next = PlainTextEdit.apply(current, normalized, caret: caret);
     if (next == null) return false;
     _document = next;
     // Node indices shift with the text, so an old selection may point at a
@@ -370,7 +372,7 @@ class LyricsStateService extends ChangeNotifier {
     var insertionOffset = selectedRawOffset;
     final tagNodeIndex = _selectionPath!.length > 3 ? _selectionPath![3] : -1;
     if (tagNodeIndex >= 0 && tagNodeIndex < nodeIndex) {
-      insertionOffset = _rawOffsetBeforeNode(line, tagNodeIndex);
+      insertionOffset = line.lrcNodeOffsets()[tagNodeIndex];
     }
     final candidates =
         knownPrefixes
@@ -425,18 +427,10 @@ class LyricsStateService extends ChangeNotifier {
 
   int _rawOffsetForSelection(LyricLine line) {
     final nodeIndex = _selectionPath![1];
-    var offset = _rawOffsetBeforeNode(line, nodeIndex);
+    var offset = line.lrcNodeOffsets()[nodeIndex];
     final node = line.nodes[nodeIndex];
     if (node is LyricText && _selectionPath!.length > 2) {
       offset += _selectionPath![2].clamp(0, node.text.length);
-    }
-    return offset;
-  }
-
-  int _rawOffsetBeforeNode(LyricLine line, int nodeIndex) {
-    var offset = 0;
-    for (var index = 0; index < nodeIndex; index++) {
-      offset += line.nodes[index].toLrcString().length;
     }
     return offset;
   }
@@ -478,11 +472,11 @@ class LyricsStateService extends ChangeNotifier {
   void _selectAtRawOffset(int lineIndex, int rawOffset) {
     if (_document == null || lineIndex >= _document!.lines.length) return;
     final nodes = _document!.lines[lineIndex].nodes;
-    var offset = 0;
+    final offsets = _document!.lines[lineIndex].lrcNodeOffsets();
     for (var nodeIndex = 0; nodeIndex < nodes.length; nodeIndex++) {
       final node = nodes[nodeIndex];
-      final length = node.toLrcString().length;
-      if (node is LyricText && rawOffset < offset + length) {
+      final offset = offsets[nodeIndex];
+      if (node is LyricText && rawOffset < offset + node.text.length) {
         final charOffset = (rawOffset - offset).clamp(0, node.text.length);
         var tagNodeIndex = -1;
         if (charOffset == 0) {
@@ -502,7 +496,6 @@ class LyricsStateService extends ChangeNotifier {
         _selectionPath = [lineIndex, nodeIndex, 0, -1];
         return;
       }
-      offset += length;
     }
   }
 

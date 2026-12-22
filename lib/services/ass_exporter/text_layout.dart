@@ -179,6 +179,16 @@ String _formatAssNumber(double value) {
       .replaceFirst(RegExp(r'\.$'), '');
 }
 
+bool _hasTime(LyricLine line) => line.nodes.any(
+  (node) => switch (node) {
+    LyricTimeTag() => node.time.isNotEmpty,
+    LyricRuby() => node.rubyNodes.any(
+      (tag) => tag is LyricTimeTag && tag.time.isNotEmpty,
+    ),
+    _ => false,
+  },
+);
+
 Duration _getLineStartTime(LyricLine line) {
   for (var node in line.nodes) {
     if (node is LyricTimeTag && node.time.isNotEmpty) {

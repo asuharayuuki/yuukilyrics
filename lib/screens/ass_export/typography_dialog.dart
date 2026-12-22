@@ -116,15 +116,19 @@ class _TypographySettingsDialogState extends State<_TypographySettingsDialog> {
     return (_resolvedFontOutlineWidth * 5 / 7 * sizeScale).roundToDouble();
   }
 
-  double get _automaticRubyBaseGap {
-    final spacingEm = _letterSpacingEm ?? 0;
-    return (_fontSize * (0.4 + spacingEm) - _automaticRubyFontSize / 2)
-        .roundToDouble();
-  }
+  // The automatic values match what AssExporter uses, so switching from
+  // automatic to manual does not move the lyrics.
+
+  double get _automaticRubyBaseGap => 0;
 
   double get _automaticLineSpacing {
     final spacingEm = _letterSpacingEm ?? 0;
-    return (_fontSize * 2.2 +
+    final outline = _fontOutlineWidth;
+    final edgeWidth = outline == null
+        ? (_fontSize * 13 / 85).roundToDouble()
+        : outline * 2;
+    return (_fontSize * 2 +
+            edgeWidth +
             _fontSize * spacingEm * 2 +
             (_resolvedRubyFontSize - _automaticRubyFontSize))
         .roundToDouble();

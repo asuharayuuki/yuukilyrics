@@ -169,11 +169,22 @@ class LyricLine {
 
   LyricLine({required this.nodes});
 
-  String toLrcString() {
+  String toLrcString() => _serialize();
+
+  /// Where each of [nodes] starts in [toLrcString]. Units joined with `＋`
+  /// are written as one `{…|…}`, so they all start where it does.
+  List<int> lrcNodeOffsets() {
+    final offsets = <int>[];
+    _serialize(offsets);
+    return offsets;
+  }
+
+  String _serialize([List<int>? offsets]) {
     final buffer = StringBuffer();
     var index = 0;
     while (index < nodes.length) {
       final node = nodes[index];
+      offsets?.add(buffer.length);
       // An untyped, untimed `[]` carries nothing, and RhythmicaLyrics reads
       // it as lyric text.
       if (node is LyricTimeTag && node.type == null && node.time.isEmpty) {
@@ -193,12 +204,14 @@ class LyricLine {
         chain.add(next);
       }
 
+      // A chain that never ends is written node by node.
       if (chain.length == 1 || chain.last.joinNext) {
         buffer.write(node.toLrcString());
         index++;
         continue;
       }
 
+      offsets?.addAll(List.filled(chain.length - 1, buffer.length));
       buffer
         ..write('{')
         ..write(chain.map((ruby) => ruby.baseText).join())

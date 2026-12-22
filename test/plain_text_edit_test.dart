@@ -63,6 +63,31 @@ void main() {
     });
   });
 
+  group('repeated characters', () {
+    String editAt(String raw, String newText, int caret) => PlainTextEdit.apply(
+      LrcParser.parseDocument(raw),
+      newText,
+      caret: caret,
+    )!.toLrcString();
+
+    test('the caret tells which one was deleted', () {
+      const raw = '[00:01:00]あ[00:02:00]あ[00:03:00]い';
+      expect(editAt(raw, 'あい', 0), '[00:02:00]あ[00:03:00]い');
+      expect(editAt(raw, 'あい', 1), '[00:01:00]あ[00:03:00]い');
+    });
+
+    test('the caret tells where one was added', () {
+      const raw = '[00:01:00]あ[10|00:02:00][00:03:00]あ';
+      expect(editAt(raw, 'あああ', 2), '[00:01:00]ああ[10|00:02:00][00:03:00]あ');
+      expect(editAt(raw, 'あああ', 3), '[00:01:00]あ[10|00:02:00][00:03:00]ああ');
+    });
+
+    test('a key-up tag goes with the untimed text it closes', () {
+      const raw = '[00:01:00]あ[10|00:02:00]い[10|00:03:00][00:04:00]う';
+      expect(edit(raw, 'あう'), '[00:01:00]あ[10|00:02:00][00:04:00]う');
+    });
+  });
+
   group('adding', () {
     test('adds characters only, joining the run before them', () {
       expect(edit('[00:01:00]あ[00:02:00]い', 'あかい'), '[00:01:00]あか[00:02:00]い');

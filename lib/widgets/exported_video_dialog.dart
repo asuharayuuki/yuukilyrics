@@ -30,7 +30,10 @@ Future<void> showExportedVideoDialog(
 
   if (saveToGallery) {
     try {
-      final hasAccess = await Gal.hasAccess() || await Gal.requestAccess();
+      final hasAccess = // `toAlbum` makes Android 10 ask for the storage permission too;
+          // without it Gal assumes access there and the save can fail.
+          await Gal.hasAccess(toAlbum: true) ||
+          await Gal.requestAccess(toAlbum: true);
       if (!hasAccess) throw const _GalleryAccessDenied();
       await Gal.putVideo(videoPath);
       savedToGallery = true;

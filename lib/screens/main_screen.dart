@@ -120,7 +120,11 @@ class _MainScreenState extends State<MainScreen> {
   void _togglePlainTextMode() {
     setState(() {
       _isPlainTextMode = !_isPlainTextMode;
-      if (_isPlainTextMode) _isTextMode = false;
+      if (_isPlainTextMode) {
+        _isTextMode = false;
+        // The reading editor of a selected character only takes up room here.
+        _lyricsState.clearSelection();
+      }
     });
   }
 
@@ -194,7 +198,7 @@ class _MainScreenState extends State<MainScreen> {
       }
 
       if (!mounted || generation != _mediaLoadGeneration) return;
-      setState(() => _waveformData = waveData);
+      setState(() => _waveformData = waveData ?? WaveformData.empty());
     } catch (error) {
       if (mounted && generation == _mediaLoadGeneration) {
         ScaffoldMessenger.of(context).showSnackBar(

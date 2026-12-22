@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'dart:io' show Platform;
@@ -77,9 +76,7 @@ class YuukiLyricsApp extends StatelessWidget {
         ),
         scaffoldBackgroundColor: const Color(0xFF12121A),
         fontFamily: 'KosugiMaru',
-        textTheme: GoogleFonts.interTextTheme(
-          ThemeData.dark().textTheme,
-        ).apply(fontFamily: 'KosugiMaru'),
+        textTheme: ThemeData.dark().textTheme.apply(fontFamily: 'KosugiMaru'),
         useMaterial3: true,
       ),
       home: const MainScreen(),

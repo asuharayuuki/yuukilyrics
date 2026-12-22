@@ -135,29 +135,31 @@ class FfmpegService {
 
   static final _audioCodecPattern = RegExp(r'Stream #[^\n]*?Audio: (\w+)');
 
-  /// Returns the codec of the first audio stream, or null when there is no
-  /// audio stream or it cannot be read.
-  Future<String?> getAudioCodec(String mediaPath) async {
+  /// Returns the codec of every audio stream; empty when there is none or
+  /// they cannot be read.
+  Future<Set<String>> getAudioCodecs(String mediaPath) async {
     try {
       if (isWindows) {
         final ffmpeg = await windowsFfmpegPath;
         final result = await Process.run(ffmpeg, ['-i', mediaPath]);
-        return _audioCodecPattern
-            .firstMatch(result.stderr.toString())
-            ?.group(1)
-            ?.toLowerCase();
+        return {
+          for (final match in _audioCodecPattern.allMatches(
+            result.stderr.toString(),
+          ))
+            match.group(1)!.toLowerCase(),
+        };
       }
       final session = await FFprobeKit.getMediaInformation(mediaPath);
-      for (final stream
-          in session.getMediaInformation()?.getStreams() ?? const []) {
-        if (stream.getType() == 'audio') {
-          return stream.getCodec()?.toLowerCase();
-        }
-      }
+      return {
+        for (final stream
+            in session.getMediaInformation()?.getStreams() ?? const [])
+          if (stream.getType() == 'audio')
+            stream.getCodec()?.toLowerCase() ?? 'unknown',
+      };
     } catch (error) {
-      debugPrint('Could not read the audio codec: $error');
+      debugPrint('Could not read the audio codecs: $error');
     }
-    return null;
+    return const {};
   }
 
   /// Audio codecs that MP4 holds and common players (including the iOS and
@@ -166,10 +168,12 @@ class FfmpegService {
 
   /// Audio arguments for the MP4 output. Other codecs (Vorbis or Opus from
   /// WebM and MKV, WMA, PCM from AVI and so on) cannot be copied into MP4,
-  /// or would not play, so they are re-encoded to AAC.
+  /// or would not play, so the audio is re-encoded to AAC unless every
+  /// stream can be copied.
   @visibleForTesting
-  static List<String> audioArgsFor(String? sourceCodec) =>
-      _mp4CopyableAudioCodecs.contains(sourceCodec)
+  static List<String> audioArgsFor(Set<String> sourceCodecs) =>
+      sourceCodecs.isNotEmpty &&
+          _mp4CopyableAudioCodecs.containsAll(sourceCodecs)
       ? const ['-c:a', 'copy']
       : const ['-c:a', 'aac', '-b:a', '192k'];
 
@@ -425,6 +429,12 @@ class FfmpegService {
         .replaceAll("'", r"\\'");
   }
 
+  /// Drops the last column or row of a video with an odd width or height.
+  /// H.264 in yuv420p needs even sizes, and encoders refuse to start
+  /// otherwise. Even sizes pass through unchanged.
+  @visibleForTesting
+  static const evenSizeFilter = 'crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0';
+
   Future<void> exportVideo({
     required String videoPath,
     required String assPath,
@@ -442,7 +452,7 @@ class FfmpegService {
 
     final totalDuration = await getVideoDurationSec(videoPath);
     throwIfCancelled();
-    final audioArgs = audioArgsFor(await getAudioCodec(videoPath));
+    final audioArgs = audioArgsFor(await getAudioCodecs(videoPath));
     throwIfCancelled();
 
     // Detect the best available encoder for this device
@@ -466,7 +476,8 @@ class FfmpegService {
           '[0:v]pad=width=\'ceil(max(iw\\,ih*16/9)/2)*2\':height=\'ceil(max(ih\\,iw*9/16)/2)*2\':x=-1:y=-1[padded];[padded]ass=f=$finalAssPath:fontsdir=$finalFontsDir,format=yuv420p[out]';
     } else {
       filterGraph =
-          '[0:v]ass=f=$finalAssPath:fontsdir=$finalFontsDir,format=yuv420p[out]';
+          '[0:v]$evenSizeFilter,'
+          'ass=f=$finalAssPath:fontsdir=$finalFontsDir,format=yuv420p[out]';
     }
 
     // Build the full argument list

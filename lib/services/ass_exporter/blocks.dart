@@ -23,6 +23,10 @@ List<AssBlock> _groupLinesIntoBlocks(
       continue;
     }
 
+    // Without any time (a title, a credit, lyrics not timed yet) the line
+    // would flash for an instant at 0:00 and take a timed line's place.
+    if (!_hasTime(line)) continue;
+
     final startTime = _getLineStartTime(line);
     final endTime = _getLineEndTime(line, startTime);
 

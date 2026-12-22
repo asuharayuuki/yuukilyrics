@@ -47,10 +47,15 @@ class _PlainLyricsEditorState extends State<PlainLyricsEditor> {
   }
 
   void _onChanged(String value) {
+    final caret = _controller.selection.extentOffset;
     _applying = true;
     try {
       widget.lyricsState.updateFromPlainText(
-        trimLineEndsExceptAt(value, _controller.selection.extentOffset),
+        trimLineEndsExceptAt(value, caret),
+        // Trimming lines above the caret moves it back.
+        caret: caret < 0
+            ? null
+            : trimLineEndsExceptAt(value.substring(0, caret), caret).length,
       );
     } finally {
       _applying = false;

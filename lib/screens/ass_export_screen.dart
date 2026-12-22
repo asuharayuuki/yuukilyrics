@@ -369,10 +369,13 @@ class _AssExportScreenState extends State<AssExportScreen> {
     setState(() {});
   }
 
+  static const _minResolutionHeight = 144;
+
   void _onResolutionTextChanged() {
     _pageState._resolutionText = _resolutionController.text;
     final h = int.tryParse(_resolutionController.text);
-    if (h != null && h != _resolutionHeight) {
+    // Zero, negative or half-typed heights would write a broken ASS file.
+    if (h != null && h >= _minResolutionHeight && h != _resolutionHeight) {
       setState(() => _resolutionHeight = h);
     }
   }

@@ -48,13 +48,19 @@ void main() {
   group('audioArgsFor', () {
     test('copies audio that MP4 holds and players support', () {
       for (final codec in ['aac', 'mp3', 'ac3', 'eac3', 'alac']) {
-        expect(FfmpegService.audioArgsFor(codec), ['-c:a', 'copy']);
+        expect(FfmpegService.audioArgsFor({codec}), ['-c:a', 'copy']);
       }
     });
 
     test('re-encodes other or unknown audio to AAC', () {
-      for (final codec in ['vorbis', 'opus', 'wmav2', 'pcm_s16le', null]) {
-        expect(FfmpegService.audioArgsFor(codec), [
+      for (final codecs in <Set<String>>[
+        {'vorbis'},
+        {'opus'},
+        {'pcm_s16le'},
+        {'aac', 'flac'},
+        {},
+      ]) {
+        expect(FfmpegService.audioArgsFor(codecs), [
           '-c:a',
           'aac',
           '-b:a',

@@ -54,6 +54,32 @@ void main() {
     expect(state.rawText, endsWith('\n[00:03:00]うえ'));
   });
 
+  testWidgets('backspace on a repeated character removes its own tag', (
+    tester,
+  ) async {
+    final state = LyricsStateService()
+      ..loadLrcText('え\n[00:01:00]あ[00:02:00]あ');
+    addTearDown(state.dispose);
+    await pumpEditor(tester, state);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    // A space still being typed on another line must not shift the caret.
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'え \nああ',
+        selection: TextSelection.collapsed(offset: 2),
+      ),
+    );
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'え \nあ',
+        selection: TextSelection.collapsed(offset: 3),
+      ),
+    );
+    await tester.pump();
+    expect(state.rawText, 'え\n[00:02:00]あ');
+  });
+
   testWidgets('follows edits made outside the field', (tester) async {
     final state = LyricsStateService()..loadLrcText('[00:01:00]あ');
     addTearDown(state.dispose);
