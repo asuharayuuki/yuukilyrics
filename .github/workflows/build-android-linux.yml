@@ -3,7 +3,25 @@ name: Build Android and Linux
 # One job for both, so that a release takes fewer runners.
 on:
   workflow_dispatch:
+    inputs:
+      android:
+        description: Android arm64
+        type: boolean
+        default: true
+      linux:
+        description: Linux x64
+        type: boolean
+        default: true
   workflow_call:
+    inputs:
+      android:
+        description: Android arm64
+        type: boolean
+        default: true
+      linux:
+        description: Linux x64
+        type: boolean
+        default: true
     secrets:
       ANDROID_DEBUG_KEYSTORE_BASE64:
         required: true
@@ -20,6 +38,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install Linux build dependencies
+        if: inputs.linux
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -33,6 +52,7 @@ jobs:
             libmpv-dev
 
       - name: Setup Java
+        if: inputs.android
         uses: actions/setup-java@v5
         with:
           distribution: 'zulu'
@@ -45,15 +65,21 @@ jobs:
           flutter-version: '3.47.0'
 
       - name: Show build environment
+        run: flutter --version
+
+      - name: Show Linux toolchain
+        if: inputs.linux
         run: |
-          flutter --version
           clang --version
           cmake --version
           pkg-config --modversion epoxy
           pkg-config --modversion json-glib-1.0
           pkg-config --modversion mpv
           uname -m
-          java -version
+
+      - name: Show Android toolchain
+        if: inputs.android
+        run: java -version
 
       - name: Install dependencies
         run: flutter pub get
@@ -77,11 +103,13 @@ jobs:
           echo "Version: $VERSION, Build: ${BUILD:-none}"
 
       - name: Build Linux x64
+        if: inputs.linux
         run: |
           set -o pipefail
           flutter build linux --release 2>&1 | tee build-linux.log
 
       - name: Prepare Linux artifact
+        if: inputs.linux
         id: artifact
         run: |
           set -euo pipefail
@@ -113,6 +141,7 @@ jobs:
           ls -lh "$ARTIFACT_PATH"
 
       - name: Upload Linux artifact
+        if: inputs.linux
         uses: actions/upload-artifact@v7
         with:
           name: yuukilyrics-linux-x64
@@ -122,6 +151,7 @@ jobs:
           retention-days: 90
 
       - name: Restore Android signing key
+        if: inputs.android
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
           KEYSTORE_PATH: ${{ runner.temp }}/yuukilyrics-release.keystore
@@ -142,6 +172,7 @@ jobs:
           fi
 
       - name: Build Android APK
+        if: inputs.android
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/yuukilyrics-release.keystore
           ANDROID_KEYSTORE_PASSWORD: android
@@ -152,6 +183,7 @@ jobs:
           flutter build apk --release --target-platform android-arm64 2>&1 | tee build-android.log
 
       - name: Verify APK signature
+        if: inputs.android
         env:
           EXPECTED_CERT_SHA256: 67356005284c1cac474ce25478b49de4abbc776660685a0f3089b083fe2a9b84
         run: |
@@ -174,6 +206,7 @@ jobs:
           fi
 
       - name: Prepare APK artifact
+        if: inputs.android
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -192,6 +225,7 @@ jobs:
           ls -lh dist/
 
       - name: Upload APK artifact
+        if: inputs.android
         uses: actions/upload-artifact@v7
         with:
           name: yuukilyrics-android-arm64

@@ -2,12 +2,34 @@ name: Build and Release
 
 # Runs for a pushed v* tag, or from "Run workflow" on the default branch. The
 # latter releases the version in pubspec.yaml and creates its tag at the end,
-# once every build has succeeded.
+# once every selected build has succeeded. The release then holds only the
+# selected platforms. A pushed tag always builds all of them.
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      android:
+        description: Android arm64
+        type: boolean
+        default: true
+      ios:
+        description: iOS arm64 (unsigned IPA)
+        type: boolean
+        default: true
+      macos:
+        description: macOS
+        type: boolean
+        default: true
+      linux:
+        description: Linux x64
+        type: boolean
+        default: true
+      windows:
+        description: Windows x64
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -22,8 +44,36 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+      platforms: ${{ steps.platforms.outputs.platforms }}
 
     steps:
+      - name: List selected platforms
+        id: platforms
+        env:
+          ANDROID: ${{ inputs.android }}
+          IOS: ${{ inputs.ios }}
+          LINUX: ${{ inputs.linux }}
+          MACOS: ${{ inputs.macos }}
+          WINDOWS: ${{ inputs.windows }}
+        run: |
+          set -euo pipefail
+          PLATFORMS=""
+          for PLATFORM in android ios linux macos windows; do
+            SELECTED="${PLATFORM^^}"
+            if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] || [ "${!SELECTED}" = "true" ]; then
+              PLATFORMS="$PLATFORMS $PLATFORM"
+            fi
+          done
+          PLATFORMS="${PLATFORMS# }"
+
+          if [ -z "$PLATFORMS" ]; then
+            echo "ERROR: Select at least one platform"
+            exit 1
+          fi
+
+          echo "Platforms: $PLATFORMS"
+          echo "platforms=$PLATFORMS" >> "$GITHUB_OUTPUT"
+
       - name: Checkout repository
         uses: actions/checkout@v7
 
@@ -62,17 +112,26 @@ jobs:
   android-linux:
     name: Android arm64 and Linux x64
     needs: validate
+    if: contains(needs.validate.outputs.platforms, 'android') || contains(needs.validate.outputs.platforms, 'linux')
     uses: ./.github/workflows/build-android-linux.yml
+    with:
+      android: ${{ contains(needs.validate.outputs.platforms, 'android') }}
+      linux: ${{ contains(needs.validate.outputs.platforms, 'linux') }}
     secrets: inherit
 
   apple:
     name: iOS arm64 unsigned and macOS
     needs: validate
+    if: contains(needs.validate.outputs.platforms, 'ios') || contains(needs.validate.outputs.platforms, 'macos')
     uses: ./.github/workflows/build-apple.yml
+    with:
+      ios: ${{ contains(needs.validate.outputs.platforms, 'ios') }}
+      macos: ${{ contains(needs.validate.outputs.platforms, 'macos') }}
 
   windows:
     name: Windows x64
     needs: validate
+    if: contains(needs.validate.outputs.platforms, 'windows')
     uses: ./.github/workflows/build-windows.yml
 
   release:
@@ -82,6 +141,13 @@ jobs:
       - android-linux
       - apple
       - windows
+    # A platform that was not selected is skipped, which must not hold back
+    # the release. A build that got no runner counts as cancelled, not failed.
+    if: >-
+      !cancelled() &&
+      needs.validate.result == 'success' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -100,17 +166,28 @@ jobs:
           merge-multiple: true
 
       - name: Verify release artifacts
+        env:
+          PLATFORMS: ${{ needs.validate.outputs.platforms }}
         run: |
           set -euo pipefail
           mapfile -t ASSETS < <(find dist -maxdepth 1 -type f -print | sort)
+          printf 'Release assets:\n'
+          printf '%s\n' "${ASSETS[@]}"
 
-          if [ "${#ASSETS[@]}" -ne 5 ]; then
-            echo "ERROR: Expected 5 release assets, found ${#ASSETS[@]}"
-            printf '%s\n' "${ASSETS[@]}"
+          EXPECTED=0
+          for PLATFORM in $PLATFORMS; do
+            EXPECTED=$((EXPECTED + 1))
+            COUNT=$(find dist -maxdepth 1 -type f -name "yuukilyrics-*-$PLATFORM-*" | wc -l)
+            if [ "$COUNT" -ne 1 ]; then
+              echo "ERROR: Expected 1 release asset for $PLATFORM, found $COUNT"
+              exit 1
+            fi
+          done
+
+          if [ "${#ASSETS[@]}" -ne "$EXPECTED" ]; then
+            echo "ERROR: Expected $EXPECTED release assets, found ${#ASSETS[@]}"
             exit 1
           fi
-
-          printf 'Release assets:\n%s\n' "${ASSETS[@]}"
 
       - name: Generate release notes
         env:

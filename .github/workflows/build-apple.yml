@@ -3,7 +3,25 @@ name: Build iOS and macOS
 # One job for both: macOS runners are scarce, so this waits for one only once.
 on:
   workflow_dispatch:
+    inputs:
+      ios:
+        description: iOS arm64 (unsigned IPA)
+        type: boolean
+        default: true
+      macos:
+        description: macOS
+        type: boolean
+        default: true
   workflow_call:
+    inputs:
+      ios:
+        description: iOS arm64 (unsigned IPA)
+        type: boolean
+        default: true
+      macos:
+        description: macOS
+        type: boolean
+        default: true
 
 jobs:
   build-apple:
@@ -58,12 +76,14 @@ jobs:
           echo "Version: $VERSION, Build: ${BUILD:-none}"
 
       - name: Generate iOS Podfile (if missing)
+        if: inputs.ios
         run: |
           if [ ! -f ios/Podfile ]; then
             flutter build ios --config-only --no-codesign
           fi
 
       - name: Set iOS deployment target in Podfile
+        if: inputs.ios
         run: |
           cd ios
           if grep -Eq '^[[:space:]]*#?[[:space:]]*platform :ios' Podfile; then
@@ -74,11 +94,13 @@ jobs:
           cat Podfile
 
       - name: Install CocoaPods for iOS
+        if: inputs.ios
         run: |
           cd ios
           pod install --repo-update || pod install
 
       - name: Create ExportOptions.plist (unsigned)
+        if: inputs.ios
         run: |
           cat > ExportOptions.plist <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
@@ -96,11 +118,13 @@ jobs:
           EOF
 
       - name: Build iOS (no codesign)
+        if: inputs.ios
         run: |
           set -o pipefail
           flutter build ios --release --no-codesign 2>&1 | tee build-ios.log
 
       - name: Create unsigned IPA
+        if: inputs.ios
         run: |
           set -euo pipefail
 
@@ -127,6 +151,7 @@ jobs:
           ls -lh "$IPA_PATH"
 
       - name: Prepare IPA artifact
+        if: inputs.ios
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -139,6 +164,7 @@ jobs:
           ls -lh dist/
 
       - name: Upload IPA artifact
+        if: inputs.ios
         uses: actions/upload-artifact@v7
         with:
           name: yuukilyrics-ios-arm64-unsigned
@@ -148,11 +174,13 @@ jobs:
           retention-days: 90
 
       - name: Build macOS app
+        if: inputs.macos
         run: |
           set -o pipefail
           flutter build macos --release 2>&1 | tee build-macos.log
 
       - name: Prepare macOS artifact
+        if: inputs.macos
         id: artifact
         run: |
           set -euo pipefail
@@ -202,6 +230,7 @@ jobs:
           ls -lh "$ARTIFACT_PATH"
 
       - name: Upload macOS artifact
+        if: inputs.macos
         uses: actions/upload-artifact@v7
         with:
           name: yuukilyrics-macos
