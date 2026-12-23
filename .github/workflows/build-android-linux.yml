@@ -1,5 +1,6 @@
-name: Build Android APK
+name: Build Android and Linux
 
+# One job for both, so that a release takes fewer runners.
 on:
   workflow_dispatch:
   workflow_call:
@@ -8,8 +9,8 @@ on:
         required: true
 
 jobs:
-  build-android:
-    name: Build Android APK
+  build-android-linux:
+    name: Build Android APK and Linux x64
     runs-on: ubuntu-latest
 
     steps:
@@ -17,6 +18,19 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libgtk-3-dev \
+            libjson-glib-dev \
+            liblzma-dev \
+            libmpv-dev
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -33,10 +47,79 @@ jobs:
       - name: Show build environment
         run: |
           flutter --version
+          clang --version
+          cmake --version
+          pkg-config --modversion epoxy
+          pkg-config --modversion json-glib-1.0
+          pkg-config --modversion mpv
+          uname -m
           java -version
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Extract version info
+        id: version
+        run: |
+          set -euo pipefail
+          APP_VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //')
+          VERSION="${APP_VERSION%%+*}"
+          if [[ "$APP_VERSION" == *"+"* ]]; then
+            BUILD="${APP_VERSION#*+}"
+            ARTIFACT_VERSION="${VERSION}+${BUILD}"
+          else
+            BUILD=""
+            ARTIFACT_VERSION="$VERSION"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "artifact_version=$ARTIFACT_VERSION" >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION, Build: ${BUILD:-none}"
+
+      - name: Build Linux x64
+        run: |
+          set -o pipefail
+          flutter build linux --release 2>&1 | tee build-linux.log
+
+      - name: Prepare Linux artifact
+        id: artifact
+        run: |
+          set -euo pipefail
+
+          RELEASE_DIR="build/linux/x64/release/bundle"
+          EXECUTABLE="$RELEASE_DIR/yuukilyrics"
+          if [[ ! -x "$EXECUTABLE" ]]; then
+            echo "ERROR: Linux executable not found at $EXECUTABLE"
+            exit 1
+          fi
+
+          case "$(uname -m)" in
+            x86_64) ARCH_LABEL="x64" ;;
+            aarch64|arm64) ARCH_LABEL="arm64" ;;
+            *)
+              echo "ERROR: Unsupported Linux architecture: $(uname -m)"
+              exit 1
+              ;;
+          esac
+
+          mkdir -p dist
+          ARTIFACT_VERSION="${{ steps.version.outputs.artifact_version }}"
+          ARTIFACT_PATH="$GITHUB_WORKSPACE/dist/yuukilyrics-${ARTIFACT_VERSION}-linux-${ARCH_LABEL}-release.tar.gz"
+          tar -C "$RELEASE_DIR" -czf "$ARTIFACT_PATH" .
+
+          echo "artifact_path=$ARTIFACT_PATH" >> "$GITHUB_OUTPUT"
+          file "$EXECUTABLE"
+          echo "Artifact prepared:"
+          ls -lh "$ARTIFACT_PATH"
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: yuukilyrics-linux-x64
+          path: ${{ steps.artifact.outputs.artifact_path }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
 
       - name: Restore Android signing key
         env:
@@ -65,7 +148,8 @@ jobs:
           ANDROID_KEY_ALIAS: androiddebugkey
           ANDROID_KEY_PASSWORD: android
         run: |
-          flutter build apk --release --target-platform android-arm64 2>&1 | tee build.log
+          set -o pipefail
+          flutter build apk --release --target-platform android-arm64 2>&1 | tee build-android.log
 
       - name: Verify APK signature
         env:
@@ -89,24 +173,7 @@ jobs:
             exit 1
           fi
 
-      - name: Extract version info
-        id: version
-        run: |
-          APP_VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //')
-          VERSION="${APP_VERSION%%+*}"
-          if [[ "$APP_VERSION" == *"+"* ]]; then
-            BUILD="${APP_VERSION#*+}"
-            ARTIFACT_VERSION="${VERSION}+${BUILD}"
-          else
-            BUILD=""
-            ARTIFACT_VERSION="$VERSION"
-          fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
-          echo "artifact_version=$ARTIFACT_VERSION" >> "$GITHUB_OUTPUT"
-          echo "Version: $VERSION, Build: ${BUILD:-none}"
-
-      - name: Prepare artifacts
+      - name: Prepare APK artifact
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -130,13 +197,17 @@ jobs:
           name: yuukilyrics-android-arm64
           path: dist/yuukilyrics-${{ steps.version.outputs.artifact_version }}-android-arm64-release.apk
           if-no-files-found: error
+          overwrite: true
           retention-days: 90
 
       - name: Upload build logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: build-logs-android
-          path: build.log
+          name: build-logs-android-linux
+          path: |
+            build-linux.log
+            build-android.log
           if-no-files-found: ignore
+          overwrite: true
           retention-days: 7

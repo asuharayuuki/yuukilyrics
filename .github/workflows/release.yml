@@ -59,26 +59,16 @@ jobs:
 
           echo "tag=$EXPECTED_TAG" >> "$GITHUB_OUTPUT"
 
-  android:
-    name: Android arm64
+  android-linux:
+    name: Android arm64 and Linux x64
     needs: validate
-    uses: ./.github/workflows/build-android.yml
+    uses: ./.github/workflows/build-android-linux.yml
     secrets: inherit
 
-  ios:
-    name: iOS arm64 unsigned
+  apple:
+    name: iOS arm64 unsigned and macOS
     needs: validate
-    uses: ./.github/workflows/build-ios.yml
-
-  linux:
-    name: Linux x64
-    needs: validate
-    uses: ./.github/workflows/build-linux.yml
-
-  macos:
-    name: macOS
-    needs: validate
-    uses: ./.github/workflows/build-macos.yml
+    uses: ./.github/workflows/build-apple.yml
 
   windows:
     name: Windows x64
@@ -89,10 +79,8 @@ jobs:
     name: Publish GitHub Release
     needs:
       - validate
-      - android
-      - ios
-      - linux
-      - macos
+      - android-linux
+      - apple
       - windows
     runs-on: ubuntu-latest
     permissions:
