@@ -1,9 +1,13 @@
 name: Build and Release
 
+# Runs for a pushed v* tag, or from "Run workflow" on the default branch. The
+# latter releases the version in pubspec.yaml and creates its tag at the end,
+# once every build has succeeded.
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,12 +20,17 @@ jobs:
   validate:
     name: Validate release tag
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
       - name: Match tag to application version
+        id: tag
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           APP_VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //')
@@ -34,10 +43,21 @@ jobs:
 
           EXPECTED_TAG="v$VERSION"
 
-          if [ "$GITHUB_REF_NAME" != "$EXPECTED_TAG" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
+              echo "ERROR: Run this workflow on $DEFAULT_BRANCH, not on $GITHUB_REF_NAME"
+              exit 1
+            fi
+            if [ -n "$(git ls-remote --tags origin "refs/tags/$EXPECTED_TAG")" ]; then
+              echo "ERROR: Tag $EXPECTED_TAG already exists. Bump the version first."
+              exit 1
+            fi
+          elif [ "$GITHUB_REF_NAME" != "$EXPECTED_TAG" ]; then
             echo "ERROR: Tag $GITHUB_REF_NAME does not match $EXPECTED_TAG for pubspec version $VERSION"
             exit 1
           fi
+
+          echo "tag=$EXPECTED_TAG" >> "$GITHUB_OUTPUT"
 
   android:
     name: Android arm64
@@ -68,6 +88,7 @@ jobs:
   release:
     name: Publish GitHub Release
     needs:
+      - validate
       - android
       - ios
       - linux
@@ -104,16 +125,18 @@ jobs:
           printf 'Release assets:\n%s\n' "${ASSETS[@]}"
 
       - name: Generate release notes
+        env:
+          TAG: ${{ needs.validate.outputs.tag }}
         run: |
           set -euo pipefail
-          PREVIOUS_TAG=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)
+          PREVIOUS_TAG=$(git describe --tags --abbrev=0 "$GITHUB_SHA^" 2>/dev/null || true)
 
           if [ -n "$PREVIOUS_TAG" ]; then
-            COMMIT_RANGE="$PREVIOUS_TAG..$GITHUB_REF_NAME"
-            CHANGELOG_URL="https://github.com/$GITHUB_REPOSITORY/compare/$PREVIOUS_TAG...$GITHUB_REF_NAME"
+            COMMIT_RANGE="$PREVIOUS_TAG..$GITHUB_SHA"
+            CHANGELOG_URL="https://github.com/$GITHUB_REPOSITORY/compare/$PREVIOUS_TAG...$TAG"
           else
-            COMMIT_RANGE="$GITHUB_REF_NAME"
-            CHANGELOG_URL="https://github.com/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME"
+            COMMIT_RANGE="$GITHUB_SHA"
+            CHANGELOG_URL="https://github.com/$GITHUB_REPOSITORY/commits/$TAG"
           fi
 
           {
@@ -130,8 +153,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.validate.outputs.tag }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --verify-tag \
+          # A pushed tag must still be there; otherwise this creates it.
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG_OPTION=(--target "$GITHUB_SHA")
+          else
+            TAG_OPTION=(--verify-tag)
+          fi
+          gh release create "$TAG" dist/* \
+            "${TAG_OPTION[@]}" \
             --notes-file release-notes.md \
-            --title "$GITHUB_REF_NAME"
+            --title "$TAG"
