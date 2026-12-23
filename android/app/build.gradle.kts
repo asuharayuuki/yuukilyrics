@@ -32,8 +32,8 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
-        versionCode = 14
-        versionName = "2026.12.15"
+        versionCode = 15
+        versionName = "2026.12.23"
 
         ndk {
             abiFilters += "arm64-v8a"
