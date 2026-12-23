@@ -118,4 +118,15 @@ void main() {
       );
     }, skip: hasFfmpeg ? false : 'ffmpeg is not installed');
   });
+
+  test('escapeFilterPath escapes for the option and then for the graph', () {
+    expect(
+      FfmpegService.escapeFilterPath(r"C:\Users\O'Brien, J\t.ass"),
+      r"C\\:\\\\Users\\\\O\\\'Brien\, J\\\\t.ass",
+    );
+    expect(
+      FfmpegService.escapeFilterPath('/tmp/夢 100%/a.ass'),
+      '/tmp/夢 100%/a.ass',
+    );
+  });
 }

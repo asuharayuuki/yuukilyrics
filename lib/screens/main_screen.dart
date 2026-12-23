@@ -861,6 +861,16 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  /// Opens [url] in the browser. `canLaunchUrl` is not asked first: Android
+  /// answers no for links the app has not declared, though they would open.
+  Future<void> _openLink(Uri url) async {
+    try {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    } catch (error) {
+      debugPrint('Could not open $url: $error');
+    }
+  }
+
   Future<void> _showAboutDialog(BuildContext context) async {
     final packageInfo = await PackageInfo.fromPlatform();
     if (!context.mounted) return;
@@ -907,9 +917,7 @@ class _MainScreenState extends State<MainScreen> {
               TextButton.icon(
                 onPressed: () async {
                   final url = Uri.parse('https://space.bilibili.com/53133362');
-                  if (await canLaunchUrl(url)) {
-                    await launchUrl(url, mode: LaunchMode.externalApplication);
-                  }
+                  await _openLink(url);
                 },
                 icon: const Icon(Icons.live_tv),
                 label: const Text('bilibili'),
@@ -919,9 +927,7 @@ class _MainScreenState extends State<MainScreen> {
                   final url = Uri.parse(
                     'https://github.com/asuharayuuki/yuukilyrics',
                   );
-                  if (await canLaunchUrl(url)) {
-                    await launchUrl(url, mode: LaunchMode.externalApplication);
-                  }
+                  await _openLink(url);
                 },
                 icon: const Icon(Icons.code),
                 label: const Text('GitHub'),

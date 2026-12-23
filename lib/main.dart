@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -45,6 +46,15 @@ void main() async {
 
   // Clean up orphaned temporary files from previous sessions
   await FfmpegService.cleanupTempFiles();
+  if (Platform.isAndroid || Platform.isIOS) {
+    // The file picker copies every opened video and never removes the copies.
+    // Nothing is open yet, so none of them is in use.
+    try {
+      await FilePicker.clearTemporaryFiles();
+    } catch (e) {
+      debugPrint('Failed to clear picked file copies: $e');
+    }
+  }
 
   runApp(const YuukiLyricsApp());
 }

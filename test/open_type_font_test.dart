@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yuukilyrics/services/open_type_font.dart';
 
@@ -9,6 +11,7 @@ void main() {
       subfamilyName: 'Bold',
       fullName: 'Noto Serif CJK JP Bold',
       postScriptName: 'NotoSerifCJKjp-Bold',
+      isPostScript: true,
     );
 
     expect(face.assFontName, 'Noto Serif CJK JP');
@@ -22,8 +25,26 @@ void main() {
       subfamilyName: 'Regular',
       fullName: 'Example Serif Regular',
       postScriptName: '',
+      isPostScript: true,
     );
 
     expect(face.assFaceName, 'Example Serif');
+  });
+
+  test('a TrueType face is named by its full name, as libass looks it up', () {
+    const face = OpenTypeFontFaceInfo(
+      index: 0,
+      familyName: 'Example Gothic',
+      subfamilyName: 'Bold',
+      fullName: 'Example Gothic Bold',
+      postScriptName: 'ExampleGothic-Bold',
+    );
+    expect(face.assFaceName, 'Example Gothic Bold');
+
+    final bundled = OpenTypeFontFile.parse(
+      File('assets/fonts/KosugiMaru-Regular.ttf').readAsBytesSync(),
+    ).faceAt(0);
+    expect(bundled.info.isPostScript, isFalse);
+    expect(bundled.info.assFaceName, bundled.info.fullName);
   });
 }

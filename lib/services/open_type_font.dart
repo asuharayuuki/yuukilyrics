@@ -17,12 +17,16 @@ class OpenTypeFontFaceInfo {
   final String fullName;
   final String postScriptName;
 
+  /// Whether the outlines are PostScript (a `CFF ` table).
+  final bool isPostScript;
+
   const OpenTypeFontFaceInfo({
     required this.index,
     required this.familyName,
     required this.subfamilyName,
     required this.fullName,
     required this.postScriptName,
+    this.isPostScript = false,
   });
 
   String get displayName {
@@ -40,8 +44,14 @@ class OpenTypeFontFaceInfo {
   }
 
   /// Identifies the selected face when several weights share a family.
-  String get assFaceName =>
-      postScriptName.trim().isEmpty ? assFontName : postScriptName;
+  ///
+  /// Like Windows, libass finds a face with PostScript outlines by its
+  /// PostScript name and any other face (TrueType, CFF2) by its full name.
+  /// With the wrong one of the two it draws with another font.
+  String get assFaceName {
+    final name = isPostScript ? postScriptName : fullName;
+    return name.trim().isEmpty ? assFontName : name;
+  }
 }
 
 class OpenTypeGlyphMetrics {
@@ -211,6 +221,7 @@ class OpenTypeFontFace {
         subfamilyName: subfamily,
         fullName: fullName,
         postScriptName: postScript,
+        isPostScript: tables.containsKey('CFF '),
       ),
       unitsPerEm: unitsPerEm,
       ascent: ascent,
@@ -432,9 +443,10 @@ String? _pickName(List<_NameRecord> names, int nameId) {
   final candidates = names.where((record) => record.nameId == nameId).toList();
   if (candidates.isEmpty) return null;
   int score(_NameRecord record) {
+    // libass knows only the names for Windows (platform 3).
     if (record.platform == 3 && record.language == 0x0409) return 0;
-    if (record.platform == 0) return 1;
-    if (record.platform == 3) return 2;
+    if (record.platform == 3) return 1;
+    if (record.platform == 0) return 2;
     if (record.platform == 1 && record.language == 0) return 3;
     return 4;
   }
@@ -708,6 +720,9 @@ class _CffFont {
   final List<int>? glyphFontDicts;
   final List<double> topMatrix;
   final List<List<double>> fontMatrices;
+
+  /// CFF2: how many variation regions each `vsindex` blends.
+  final List<int> regionCounts;
   final Map<int, (double, double)?> _boundsCache = {};
 
   _CffFont._({
@@ -723,6 +738,7 @@ class _CffFont {
     required this.glyphFontDicts,
     required this.topMatrix,
     required this.fontMatrices,
+    required this.regionCounts,
   });
 
   factory _CffFont.parse(
@@ -787,7 +803,8 @@ class _CffFont {
     List<int>? glyphFontDicts;
     final fdArrayOffset = _dictInt(topDict, 0x0C24);
     final fdSelectOffset = _dictInt(topDict, 0x0C25);
-    if (fdArrayOffset != null && fdSelectOffset != null) {
+    // CFF2 leaves out FDSelect when there is only one Font DICT.
+    if (fdArrayOffset != null && (fdSelectOffset != null || isCff2)) {
       final fdArray = _CffIndex.parse(
         bytes,
         data,
@@ -800,13 +817,15 @@ class _CffFont {
         fontDicts.add(_readCffPrivate(bytes, data, base, dict[18], isCff2));
         fontMatrices.add(_dictMatrix(dict) ?? topMatrix);
       }
-      glyphFontDicts = _readFdSelect(
-        bytes,
-        data,
-        base + fdSelectOffset,
-        charStrings.count,
-        fontDicts.length,
-      );
+      glyphFontDicts = fdSelectOffset == null
+          ? List.filled(charStrings.count, 0)
+          : _readFdSelect(
+              bytes,
+              data,
+              base + fdSelectOffset,
+              charStrings.count,
+              fontDicts.length,
+            );
     }
 
     return _CffFont._(
@@ -822,6 +841,9 @@ class _CffFont {
       glyphFontDicts: glyphFontDicts,
       topMatrix: topMatrix,
       fontMatrices: fontMatrices,
+      regionCounts: isCff2
+          ? _readRegionCounts(bytes, data, base, _dictInt(topDict, 24))
+          : const [],
     );
   }
 
@@ -844,6 +866,8 @@ class _CffFont {
         globalSubrs: globalSubrs,
         localSubrs: privateData.localSubrs,
         isCff2: isCff2,
+        regionCounts: regionCounts,
+        variationIndex: privateData.variationIndex,
         bounds: builder,
       );
       final range = charStrings.objectRange(glyphId);
@@ -856,7 +880,33 @@ class _CffFont {
 class _CffPrivateData {
   final _CffIndex? localSubrs;
 
-  const _CffPrivateData(this.localSubrs);
+  /// CFF2: the `vsindex` a charstring starts with.
+  final int variationIndex;
+
+  const _CffPrivateData(this.localSubrs, {this.variationIndex = 0});
+}
+
+/// Reads regionIndexCount of every ItemVariationData in a CFF2 VariationStore.
+List<int> _readRegionCounts(
+  Uint8List bytes,
+  ByteData data,
+  int cffBase,
+  int? storeOffset,
+) {
+  if (storeOffset == null) return const [];
+  // A length field precedes the ItemVariationStore itself.
+  final store = cffBase + storeOffset + 2;
+  _requireRange(bytes, store, 8, 'CFF2 VariationStore が不正です。');
+  final count = data.getUint16(store + 6, Endian.big);
+  _requireRange(bytes, store + 8, count * 4, 'CFF2 VariationStore が不正です。');
+  return [
+    for (var i = 0; i < count; i++)
+      () {
+        final item = store + data.getUint32(store + 8 + i * 4, Endian.big);
+        _requireRange(bytes, item, 6, 'CFF2 VariationStore が不正です。');
+        return data.getUint16(item + 4, Endian.big);
+      }(),
+  ];
 }
 
 _CffPrivateData _readCffPrivate(
@@ -874,10 +924,13 @@ _CffPrivateData _readCffPrivate(
   if (size <= 0) return const _CffPrivateData(null);
   _requireRange(bytes, offset, size, 'CFF Private DICT が不正です。');
   final dict = _parseCffDict(bytes, data, offset, size);
+  final variationIndex = isCff2 ? _dictInt(dict, 22) ?? 0 : 0;
   final subrsOffset = _dictInt(dict, 19);
-  if (subrsOffset == null) return const _CffPrivateData(null);
   return _CffPrivateData(
-    _CffIndex.parse(bytes, data, offset + subrsOffset, isCff2: isCff2),
+    subrsOffset == null
+        ? null
+        : _CffIndex.parse(bytes, data, offset + subrsOffset, isCff2: isCff2),
+    variationIndex: variationIndex,
   );
 }
 
@@ -978,7 +1031,8 @@ Map<int, List<double>> _parseCffDict(
   final end = offset + length;
   while (cursor < end) {
     final byte = data.getUint8(cursor);
-    if (byte <= 21) {
+    // 22 to 24 (vsindex, blend, vstore) are operators of CFF2.
+    if (byte <= 24) {
       cursor++;
       var operator = byte;
       if (byte == 12) {
@@ -1137,6 +1191,8 @@ class _Type2Interpreter {
   final _CffIndex globalSubrs;
   final _CffIndex? localSubrs;
   final bool isCff2;
+  final List<int> regionCounts;
+  int variationIndex;
   final _CffBoundsBuilder bounds;
   final List<double> stack = [];
   final List<double> transient = List<double>.filled(32, 0);
@@ -1150,6 +1206,8 @@ class _Type2Interpreter {
     required this.globalSubrs,
     required this.localSubrs,
     required this.isCff2,
+    required this.regionCounts,
+    required this.variationIndex,
     required this.bounds,
   });
 
@@ -1228,7 +1286,7 @@ class _Type2Interpreter {
           stack.clear();
           return false;
         case 15:
-          if (stack.isNotEmpty) stack.removeLast();
+          if (stack.isNotEmpty) variationIndex = stack.removeLast().round();
         case 16:
           _blend();
         case 19:
@@ -1492,14 +1550,17 @@ class _Type2Interpreter {
     }
   }
 
+  /// Replaces `count` values and their deltas, one per region each, with the
+  /// values of the default instance. Operands below them stay.
   void _blend() {
     if (!isCff2 || stack.isEmpty) return;
     final count = stack.removeLast().round();
-    if (count <= 0 || stack.length < count) return;
-    final baseValues = stack.take(count).toList();
-    stack
-      ..clear()
-      ..addAll(baseValues);
+    final regions = variationIndex >= 0 && variationIndex < regionCounts.length
+        ? regionCounts[variationIndex]
+        : 0;
+    final deltas = count * regions;
+    if (count <= 0 || stack.length < count + deltas) return;
+    stack.removeRange(stack.length - deltas, stack.length);
   }
 
   static int _subrBias(int count) {

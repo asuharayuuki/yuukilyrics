@@ -226,8 +226,8 @@ class FfmpegService {
     try {
       await assFile.writeAsString(assContent);
       final filter =
-          'ass=f=${_escapeFilterPath(assFile.path)}:'
-          'fontsdir=${_escapeFilterPath(fontSandboxDir)},'
+          'ass=f=${escapeFilterPath(assFile.path)}:'
+          'fontsdir=${escapeFilterPath(fontSandboxDir)},'
           'crop=iw:ih/2:0:ih/2';
       final args = [
         '-y',
@@ -414,19 +414,15 @@ class FfmpegService {
     }
   }
 
-  String _escapeFilterPath(String path) {
-    // FFmpeg requires double escaping for filter_complex when not using single quotes:
-    // Level 1: filter parser, Level 2: option parser.
-    return path
-        .replaceAll(r'\', r'\\\\')
-        .replaceAll(':', r'\\:')
-        .replaceAll('[', r'\\[')
-        .replaceAll(']', r'\\]')
-        .replaceAll(' ', r'\\ ')
-        .replaceAll(',', r'\\,')
-        .replaceAll(';', r'\\;')
-        .replaceAll('=', r'\\=')
-        .replaceAll("'", r"\\'");
+  @visibleForTesting
+  static String escapeFilterPath(String path) {
+    // The path is read twice: as a filter option, then as part of the filter
+    // graph. Each reading has its own special characters, so each gets its
+    // own round of escaping, the inner one first.
+    String escape(String value, RegExp special) =>
+        value.replaceAllMapped(special, (match) => '\\${match[0]}');
+    final option = escape(path, RegExp(r"[\\':]"));
+    return escape(option, RegExp(r"[\\'\[\],;]"));
   }
 
   // Within 1% of 16:9 (854x480, 1366x768, 1920x1088) counts as 16:9.
@@ -484,8 +480,8 @@ class FfmpegService {
       );
     }
 
-    String finalAssPath = _escapeFilterPath(assPath);
-    String finalFontsDir = _escapeFilterPath(fontSandboxDir);
+    String finalAssPath = escapeFilterPath(assPath);
+    String finalFontsDir = escapeFilterPath(fontSandboxDir);
     final filterGraph =
         '[0:v]$frameFilter,'
         'ass=f=$finalAssPath:fontsdir=$finalFontsDir,format=yuv420p[out]';

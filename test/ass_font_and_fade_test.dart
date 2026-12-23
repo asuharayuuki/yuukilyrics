@@ -72,7 +72,7 @@ void main() {
         expect(lines, isNotEmpty, reason: char);
         for (final line in lines) {
           if (char == 'A' || char == '１') {
-            expect(line, contains('\\fn${face.info.postScriptName}\\'));
+            expect(line, contains('\\fn${face.info.assFaceName}\\'));
           } else {
             expect(line, isNot(contains(r'\fn')));
           }

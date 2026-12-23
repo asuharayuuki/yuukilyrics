@@ -524,9 +524,17 @@ class _ToolbarAreaState extends State<ToolbarArea> {
         children: [
           Icon(Icons.edit, size: 16, color: cs.primary),
           const SizedBox(width: 8),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+          // A long selection must leave room for the reading.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+            ),
           ),
           Expanded(
             child: TextField(
