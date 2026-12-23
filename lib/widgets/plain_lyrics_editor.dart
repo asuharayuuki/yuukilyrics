@@ -110,16 +110,21 @@ class _PlainLyricsEditorState extends State<PlainLyricsEditor> {
 }
 
 /// Trims whitespace at the end of each line of [text], as the lyrics parser
-/// does, except on the line holding [offset] (use -1 for none), where a
-/// space may be in the middle of being typed.
+/// does, except for spaces before [offset] on its line (use -1 for none): one
+/// of them may just have been typed. Spaces left behind the caret by an
+/// earlier edit are trimmed there too, or they would look like a change to
+/// everything between.
 String trimLineEndsExceptAt(String text, int offset) {
   final lines = text.split('\n');
   var start = 0;
   for (var index = 0; index < lines.length; index++) {
     final line = lines[index];
     final end = start + line.length;
-    final holdsCursor = offset >= start && offset <= end;
-    if (!holdsCursor) lines[index] = line.trimRight();
+    var kept = line.trimRight().length;
+    if (offset >= start && offset <= end && offset - start > kept) {
+      kept = offset - start;
+    }
+    lines[index] = line.substring(0, kept);
     start = end + 1;
   }
   return lines.join('\n');

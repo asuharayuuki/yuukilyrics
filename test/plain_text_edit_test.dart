@@ -149,13 +149,34 @@ void main() {
       expect(edit('あいう', 'あ\nいう'), 'あ\nいう');
     });
 
-    test('adds no tag for a break at the start or end of a line', () {
+    test('adds no tag for a break at the start of a line', () {
       expect(edit('[00:01:00]あ', '\nあ'), '\n[00:01:00]あ');
-      expect(edit('[00:01:00]あ', 'あ\n'), '[00:01:00]あ\n');
+    });
+
+    test('adds an untimed key-up tag to checks that are not timed yet', () {
+      expect(edit('[1]あ[1]い[10]', 'あ\nい'), '[1]あ[10]\n[1]い[10]');
+      expect(edit('[1]の{幻|[4]まぼろし}[10]', 'の\n幻'), '[1]の[10]\n{幻|[4]まぼろし}[10]');
+      expect(edit('{声|[2]こえ}、[1]が', '声、\nが'), '{声|[2]こえ}、[10]\n[1]が');
+      expect(edit('[1]あ', 'あ\n'), '[1]あ[10]\n');
+    });
+
+    test('a break next to a space leaves one key-up tag', () {
+      const raw = '[1]あ[10] [1]い[10]';
+      expect(edit(raw, 'あ\nい'), '[1]あ[10]\n[1]い[10]');
+      expect(edit(raw, 'あ \nい'), '[1]あ[10] \n[1]い[10]');
+      expect(edit(raw, 'あ\n い'), '[1]あ[10]\n [1]い[10]');
+      expect(
+        edit('[00:01:00]あ [00:02:00]い', 'あ \nい'),
+        '[00:01:00]あ[10|00:02:00] \n[00:02:00]い',
+      );
+      expect(
+        edit('[00:01:00]あ [00:02:00]い', 'あ\n い'),
+        '[00:01:00]あ[10|00:02:00]\n [00:02:00]い',
+      );
     });
 
     test('splits inside a timing run', () {
-      expect(edit('[00:01:00]hello', 'hel\nlo'), '[00:01:00]hel\nlo');
+      expect(edit('[00:01:00]hello', 'hel\nlo'), '[00:01:00]hel[10]\nlo');
     });
   });
 
@@ -165,6 +186,13 @@ void main() {
         edit('[00:01:00]あ[10|00:02:00]\n[00:03:00]い', 'あい'),
         '[00:01:00]あ[10|00:02:00][00:03:00]い',
       );
+    });
+
+    test('a space typed between them goes behind the key-up tag', () {
+      const raw = '{街|[2]まち}[10]\n[1]ア[10]';
+      expect(edit(raw, '街 ア'), '{街|[2]まち}[10] [1]ア[10]');
+      expect(edit(raw, '街　ア'), '{街|[2]まち}[10]　[1]ア[10]');
+      expect(edit(edit(raw, '街ア'), '街 ア'), '{街|[2]まち}[10] [1]ア[10]');
     });
 
     test('a break and its join round-trip to the key-up tag', () {
@@ -197,8 +225,10 @@ void main() {
     });
   });
 
-  test('trimLineEndsExceptAt keeps only the cursor line as typed', () {
-    expect(trimLineEndsExceptAt('a \nb \nc ', 4), 'a\nb \nc');
+  test('trimLineEndsExceptAt keeps only spaces before the caret', () {
+    expect(trimLineEndsExceptAt('a \nb \nc ', 5), 'a\nb \nc');
+    expect(trimLineEndsExceptAt('a \nb  \nc ', 5), 'a\nb \nc');
+    expect(trimLineEndsExceptAt('a \nb \nc ', 4), 'a\nb\nc');
     expect(trimLineEndsExceptAt('a \nb ', -1), 'a\nb');
   });
 }

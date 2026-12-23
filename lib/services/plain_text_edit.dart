@@ -9,7 +9,8 @@ import '../models/lyric_ast.dart';
 ///    and tags, once its whole base text is deleted.
 ///  * Typed characters are added as text only, with no tags.
 ///  * A line break adds a key-up `[10]` tag at the end of the upper line,
-///    timed like the first character of the lower line (when it is timed).
+///    timed like the first character of the lower line. It stays untimed
+///    where that has no time yet, and lyrics without tags get none.
 ///  * Removing a line break joins the two lines as they are.
 class PlainTextEdit {
   const PlainTextEdit._();
@@ -210,6 +211,9 @@ class PlainTextEdit {
   /// that character's timing. At the start of a line it goes before the
   /// first character, after the tags that time it. It extends a ruby base
   /// only when typed inside it.
+  ///
+  /// Spaces are not sung, so spaces alone go behind a key-up `[10]` that
+  /// closes the character: `あ[10] [1]い`.
   static void _insertText(List<_Item> items, int position, String text) {
     if (text.isEmpty) return;
     final plainIndices = _plainItemIndices(items);
@@ -225,6 +229,11 @@ class PlainTextEdit {
           next.ruby == previous.ruby) {
         ruby = previous.ruby;
       }
+      if (text.trim().isEmpty) {
+        while (at < items.length && _isEndTag(items[at])) {
+          at++;
+        }
+      }
     } else {
       at = position < plainIndices.length
           ? plainIndices[position]
@@ -238,9 +247,12 @@ class PlainTextEdit {
 
   /// Breaks the line before [position]. Key-up tags closing the upper line
   /// stay on it; the tags timing the first character of the lower line move
-  /// down with it. The upper line then gets a key-up `[10]` timed like that
-  /// first character, unless it already ends with one or that character is
-  /// untimed.
+  /// down with it.
+  ///
+  /// The upper line then gets a key-up `[10]` behind its last character,
+  /// unless it already ends with one, timed like the first character of the
+  /// lower line. Where that has no time yet, the `[10]` is a check still to
+  /// be timed. Lyrics without any tags stay plain text.
   static void _insertBreak(List<_Item> items, int position) {
     final plainIndices = _plainItemIndices(items);
     final previous = position > 0 ? items[plainIndices[position - 1]] : null;
@@ -252,17 +264,23 @@ class PlainTextEdit {
       }
     }
 
-    if (_lineHasChars(items, at) && !_lineEndsWithKeyUp(items, at)) {
-      final lowerTime = _firstCharTime(items, at);
-      // Without a time on the lower line there is no end time to give, and
-      // untimed lyrics typed line by line should not gain checks.
-      if (lowerTime != null && lowerTime.isNotEmpty) {
-        items.insert(at, _Tag(LyricTimeTag(type: 10, time: lowerTime)));
+    // Spaces before the break are dropped with the end of the line.
+    var end = at;
+    while (end > 0 && _isSpace(items[end - 1])) {
+      end--;
+    }
+    if (_lineHasChars(items, end) && !_lineEndsWithKeyUp(items, end)) {
+      final time = _firstCharTime(items, at) ?? '';
+      if (time.isNotEmpty || _lineHasTags(items, end)) {
+        items.insert(end, _Tag(LyricTimeTag(type: 10, time: time)));
         at++;
       }
     }
     items.insert(at, _Break());
   }
+
+  static bool _isSpace(_Item item) =>
+      item is _Char && item.ruby == null && item.unit.trim().isEmpty;
 
   static bool _isEndTag(_Item item) => item is _Tag && item.tag.type == 10;
 
@@ -272,6 +290,20 @@ class PlainTextEdit {
       final item = items[index];
       if (item is _Break) return false;
       if (item is _Char) return true;
+    }
+    return false;
+  }
+
+  /// Whether the line ending before item [end] has a check or a time.
+  static bool _lineHasTags(List<_Item> items, int end) {
+    for (var index = end - 1; index >= 0; index--) {
+      final item = items[index];
+      if (item is _Break) return false;
+      if (item is _Tag) return true;
+      if (item is _Char &&
+          (item.ruby?.rubyNodes.any((node) => node is LyricTimeTag) ?? false)) {
+        return true;
+      }
     }
     return false;
   }
@@ -291,6 +323,7 @@ class PlainTextEdit {
 
   /// The time of the first character from item [start] to the end of its
   /// line: the last timed tag right before it, or a ruby's leading tag.
+  /// Spaces before it do not count.
   /// Empty when that character is untimed; null when there is none.
   static String? _firstCharTime(List<_Item> items, int start) {
     String? time;
@@ -304,6 +337,7 @@ class PlainTextEdit {
         case _EmptyRuby():
           time = null;
         case _Char(:final ruby):
+          if (_isSpace(item)) continue;
           if (time == null && ruby != null) {
             final head = ruby.rubyNodes.firstOrNull;
             if (head is LyricTimeTag && head.time.isNotEmpty) time = head.time;

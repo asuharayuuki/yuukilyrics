@@ -80,6 +80,26 @@ void main() {
     expect(state.rawText, 'え\n[00:02:00]あ');
   });
 
+  testWidgets('a space left at the end of the line does not cost any tags', (
+    tester,
+  ) async {
+    final state = LyricsStateService()..loadLrcText('[1]あ[1]い[10]');
+    addTearDown(state.dispose);
+    await pumpEditor(tester, state);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    for (final (text, caret) in [('あい ', 3), ('あ い ', 2)]) {
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: caret),
+        ),
+      );
+    }
+    await tester.pump();
+    expect(state.rawText, '[1]あ [1]い[10]');
+  });
+
   testWidgets('follows edits made outside the field', (tester) async {
     final state = LyricsStateService()..loadLrcText('[00:01:00]あ');
     addTearDown(state.dispose);
