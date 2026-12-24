@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../models/singer_avatar_asset.dart';
+import 'singer_names.dart';
 
 class SingerAvatarLibraryService extends ChangeNotifier {
   static const supportedExtensions = {'.png', '.jpg', '.jpeg', '.webp'};
@@ -184,6 +185,22 @@ class SingerAvatarLibraryService extends ChangeNotifier {
     await refresh();
   }
 
+  /// Lets [to] use the icon of [from] as well, unless it has one of its own.
+  /// Returns whether an icon was added.
+  Future<bool> copyIcon({required String from, required String to}) async {
+    final name = to.trim();
+    if (validateSingerName(name) != null) return false;
+    await refresh();
+    final source = findBySinger(from);
+    if (source == null || containsSinger(name)) return false;
+    await importImage(
+      sourcePath: source.path,
+      singerName: name,
+      replaceExisting: false,
+    );
+    return true;
+  }
+
   Future<void> renameSinger({
     required SingerAvatarAsset asset,
     required String newSingerName,
@@ -255,5 +272,5 @@ class SingerAvatarLibraryService extends ChangeNotifier {
     super.dispose();
   }
 
-  String _nameKey(String name) => name.trim().toLowerCase();
+  String _nameKey(String name) => SingerNames.key(name);
 }

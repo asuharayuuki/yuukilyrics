@@ -1205,6 +1205,13 @@ class _MainScreenState extends State<MainScreen> {
           mediaFilePath: _mediaFilePath,
           document: _lyricsState.document,
           avatarLibrary: _avatarLibrary,
+          onSingersRenamed: (renames, markers) {
+            if (!mounted || !_lyricsState.renameMarkers(renames, markers)) {
+              return;
+            }
+            // The page holds on to the lyrics it was given.
+            setState(() {});
+          },
           fontLibrary: _fontLibrary,
           colorPresetLibrary: _colorPresetLibrary,
           pageState: _assExportPageState,

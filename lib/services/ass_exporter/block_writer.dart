@@ -494,10 +494,12 @@ List<_AssAvatarDrawing> _avatarsForSinger(
   }
   final result = <_AssAvatarDrawing>[];
   final seen = <String>{};
-  for (final part in settings.singerColors[singerIndex].prefix.split('/')) {
-    final singerName = part.trim();
-    if (singerName.isEmpty || !seen.add(singerName)) continue;
-    final drawing = avatarDrawings[singerName];
+  for (final part in SingerNames.parts(
+    settings.singerColors[singerIndex].prefix,
+  )) {
+    final key = SingerNames.key(part);
+    if (!seen.add(key)) continue;
+    final drawing = avatarDrawings[key];
     if (drawing != null) result.add(drawing);
   }
   return result;

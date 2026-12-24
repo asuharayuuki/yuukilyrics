@@ -111,16 +111,18 @@ Future<Map<String, _AssAvatarDrawing>> _loadSingerAvatarDrawings(
   if (settings.singerAvatarPaths.isEmpty) return const {};
   final result = <String, _AssAvatarDrawing>{};
   final targetSize = _resolveSingerAvatarSize(settings);
+  // Keyed like the icon library, so an icon found there is found here.
   final referencedSingers = <String>{
     for (final singer in settings.singerColors)
-      for (final part in singer.prefix.split('/'))
-        if (part.trim().isNotEmpty) part.trim(),
+      for (final part in SingerNames.parts(singer.prefix))
+        SingerNames.key(part),
   };
   for (final entry in settings.singerAvatarPaths.entries) {
-    if (!referencedSingers.contains(entry.key)) continue;
+    final key = SingerNames.key(entry.key);
+    if (!referencedSingers.contains(key)) continue;
     try {
       final drawing = await _decodeAvatarDrawing(entry.value, targetSize);
-      if (drawing != null) result[entry.key] = drawing;
+      if (drawing != null) result[key] = drawing;
     } catch (_) {
       // A missing or damaged external file must not abort subtitle export.
     }

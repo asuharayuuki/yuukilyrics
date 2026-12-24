@@ -353,6 +353,80 @@ class LyricsStateService extends ChangeNotifier {
     return null;
   }
 
+  /// Renames the singer markers in the lyrics as given by [renames].
+  /// [markers] are all markers in use, so that `A` is not looked for inside
+  /// `A/B`. Times, checks and readings stay as they are.
+  ///
+  /// Returns whether the lyrics changed. Nothing changes when a new name
+  /// would not read back as plain text, such as `[1]`.
+  bool renameMarkers(Map<String, String> renames, Iterable<String> markers) {
+    final document = _document;
+    if (document == null || renames.isEmpty) return false;
+    final known = SingerMarkers([...markers, ...renames.keys]);
+    var changed = false;
+    String rename(String marker) {
+      final name = renames[marker];
+      if (name == null || name == marker) return marker;
+      changed = true;
+      return name;
+    }
+
+    final renamed = LyricDocument(
+      lines: [
+        for (final line in document.lines)
+          LyricLine(
+            nodes: [
+              for (final node in line.nodes)
+                switch (node) {
+                  LyricText() => LyricText(
+                    known
+                        .split(node.text)
+                        .map(
+                          (segment) => segment.isMarker
+                              ? rename(segment.text)
+                              : segment.text,
+                        )
+                        .join(),
+                  ),
+                  // Older edits could pull a marker into a ruby base.
+                  LyricRuby(:final baseText) => LyricRuby(
+                    baseText: switch (known.markerAt(baseText, 0)) {
+                      final marker? when marker.length < baseText.length =>
+                        rename(marker) + baseText.substring(marker.length),
+                      _ => baseText,
+                    },
+                    rubyNodes: node.rubyNodes,
+                    joinNext: node.joinNext,
+                  ),
+                  _ => node,
+                },
+            ],
+          ),
+      ],
+    );
+    if (!changed) return false;
+    final rawText = renamed.toLrcString();
+    final parsed = LrcParser.parseDocument(rawText);
+    if (PlainTextEdit.plainTextOf(parsed) !=
+        PlainTextEdit.plainTextOf(renamed)) {
+      return false;
+    }
+
+    final cursorIndex = _activeCursor == null
+        ? -1
+        : _allSlots.indexOf(_activeCursor!);
+    _document = parsed;
+    _rawText = rawText;
+    _selectionPath = null;
+    _rebuildSlotList();
+    // The checks are the same ones; only the text around them moved.
+    if (cursorIndex >= 0 && cursorIndex < _allSlots.length) {
+      _activeCursor = _allSlots[cursorIndex];
+    }
+    notifyListeners();
+    return true;
+  }
+
   bool togglePrefixBeforeSelection(
     String prefix,
     Iterable<String> knownPrefixes,

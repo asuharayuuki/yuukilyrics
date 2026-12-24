@@ -29,6 +29,7 @@ import 'package:flutter/services.dart'
         LengthLimitingTextInputFormatter;
 import '../services/ffmpeg_service.dart';
 import '../services/singer_avatar_library_service.dart';
+import '../services/singer_names.dart';
 import '../services/typography_settings_service.dart';
 import '../services/wide_frame.dart';
 import 'dart:math';
@@ -90,6 +91,11 @@ class AssExportScreen extends StatefulWidget {
   final String? mediaFilePath;
   final LyricDocument? document;
   final SingerAvatarLibraryService avatarLibrary;
+
+  /// Called when color rows were renamed, to rename their markers in the
+  /// lyrics: `renames` from old to new, and all `markers` used until then.
+  final void Function(Map<String, String> renames, List<String> markers)?
+  onSingersRenamed;
   final FontLibraryService fontLibrary;
   final ColorPresetLibraryService colorPresetLibrary;
   final AssExportPageState pageState;
@@ -103,6 +109,7 @@ class AssExportScreen extends StatefulWidget {
     this.mediaFilePath,
     this.document,
     required this.avatarLibrary,
+    this.onSingersRenamed,
     required this.fontLibrary,
     required this.colorPresetLibrary,
     required this.pageState,
@@ -305,6 +312,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
       for (final singer in _singerColors)
         TextEditingController(text: singer.prefix),
     ];
+    _resetCommittedNames();
     _defaultColorNameController = TextEditingController(
       text: _pageState._defaultColorName ?? '',
     );
@@ -400,6 +408,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
 
   @override
   void dispose() {
+    _commitSingerNames(isDisposing: true);
     _resolutionController.removeListener(_onResolutionTextChanged);
     _resolutionController.dispose();
     _widthController.dispose();
@@ -417,6 +426,9 @@ class _AssExportScreenState extends State<AssExportScreen> {
 
     return Scaffold(
       drawer: widget.drawer,
+      onDrawerChanged: (isOpened) {
+        if (isOpened) _commitSingerNames();
+      },
       appBar: AppBar(
         leading: widget.drawer == null
             ? null
@@ -538,11 +550,13 @@ class _AssExportScreenState extends State<AssExportScreen> {
             unsungColor: _singerColors[i].unsungTextColor,
             onTap: () => _showSingerColorSettings(i),
             onDelete: () {
+              _commitSingerNames();
               setState(() {
                 _singerColors.removeAt(i);
                 _singerControllers[i].dispose();
                 _singerControllers.removeAt(i);
               });
+              _resetCommittedNames();
               _publishActiveColorPresets();
             },
             onPrefixChanged: (val) {
@@ -986,7 +1000,101 @@ class _AssExportScreenState extends State<AssExportScreen> {
     );
   }
 
+  /// Names of the default row and the singer rows as the lyrics know them.
+  /// Typing changes a name letter by letter; the lyrics follow only once it
+  /// is complete.
+  List<String> _committedNames = const [];
+
+  List<String> get _currentNames => [
+    _pageState._defaultColorName ?? '',
+    for (final singer in _singerColors) singer.prefix,
+  ];
+
+  void _resetCommittedNames() => _committedNames = _currentNames;
+
+  /// Applies finished name changes to the rows of several singers, to the
+  /// lyrics and to the icons. Returns whether there were any.
+  bool _commitSingerNames({bool isDisposing = false}) {
+    final before = _committedNames;
+    final current = _currentNames;
+    if (before.length != current.length) {
+      _resetCommittedNames();
+      return false;
+    }
+    final plan = SingerNames.planRenames(before, current);
+
+    var rowsChanged = false;
+    for (var index = 0; index < current.length; index++) {
+      if (plan.names[index] == current[index]) continue;
+      rowsChanged = true;
+      if (index == 0) {
+        _pageState._defaultColorName = plan.names[index];
+        if (!isDisposing) _defaultColorNameController.text = plan.names[index];
+      } else {
+        _singerColors[index - 1].prefix = plan.names[index];
+        if (!isDisposing) {
+          _singerControllers[index - 1].text = plan.names[index];
+        }
+      }
+    }
+    _committedNames = [
+      for (var index = 0; index < current.length; index++)
+        // A name being retyped from scratch still belongs to the old marker.
+        plan.names[index].trim().isEmpty ? before[index] : plan.names[index],
+    ];
+    if (plan.markers.isEmpty) return false;
+
+    final library = widget.colorPresetLibrary;
+    final presets = _activeColorPresets();
+    final onSingersRenamed = widget.onSingersRenamed;
+    final markers = [
+      for (final name in before)
+        if (name.trim().isNotEmpty) name.trim(),
+    ];
+    void notify() {
+      if (rowsChanged) library.setActivePresets(presets);
+      onSingersRenamed?.call(plan.markers, markers);
+    }
+
+    if (isDisposing) {
+      // Other widgets cannot rebuild while this one is being removed.
+      scheduleMicrotask(notify);
+    } else {
+      setState(() {});
+      notify();
+    }
+    _iconCopies = _carryIcons(plan.markers, widget.avatarLibrary);
+    return true;
+  }
+
+  Future<void> _iconCopies = Future.value();
+
+  /// Icons are found by the singer's name, so a renamed singer gets a copy of
+  /// the icon under the new name. The old one stays for other songs.
+  static Future<void> _carryIcons(
+    Map<String, String> renames,
+    SingerAvatarLibraryService library,
+  ) async {
+    // The library notifies its listeners at once, which must not happen while
+    // widgets are being removed.
+    await Future<void>.value();
+    for (final MapEntry(key: from, value: to) in renames.entries) {
+      final oldSingers = SingerNames.parts(from);
+      final newSingers = SingerNames.parts(to);
+      if (oldSingers.length != newSingers.length) continue;
+      for (final (index, singer) in oldSingers.indexed) {
+        if (singer == newSingers[index]) continue;
+        try {
+          await library.copyIcon(from: singer, to: newSingers[index]);
+        } catch (error) {
+          debugPrint('Could not carry over the icon of $singer: $error');
+        }
+      }
+    }
+  }
+
   void _addSingerColor() {
+    _commitSingerNames();
     setState(() {
       _singerColors.add(
         SingerColorInfo(
@@ -1001,11 +1109,13 @@ class _AssExportScreenState extends State<AssExportScreen> {
       );
       _singerControllers.add(TextEditingController(text: ''));
     });
+    _resetCommittedNames();
     _publishActiveColorPresets();
   }
 
   void _deleteDefaultColor() {
     if (_singerColors.isEmpty) return;
+    _commitSingerNames();
     setState(() {
       final promoted = _singerColors.removeAt(0);
       _pageState._defaultColorName = promoted.prefix.trim().isEmpty
@@ -1015,6 +1125,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
       _setDefaultColors(promoted);
       _singerControllers.removeAt(0).dispose();
     });
+    _resetCommittedNames();
     _publishActiveColorPresets();
   }
 
@@ -1083,6 +1194,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
   }
 
   Future<void> _showCurrentSingerColorMarkdownDialog() async {
+    _commitSingerNames();
     final result = await showDialog<_SingerColorImportParseResult>(
       context: context,
       builder: (context) => _SingerColorImportDialog(
@@ -1096,6 +1208,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
     );
     if (result == null || !mounted) return;
 
+    final before = _committedNames;
     for (final controller in _singerControllers) {
       controller.dispose();
     }
@@ -1115,6 +1228,13 @@ class _AssExportScreenState extends State<AssExportScreen> {
           ),
         );
     });
+    // With as many rows as before, a different name in the same place is a
+    // renamed singer. Names that only moved are recognized as such.
+    if (before.length == _currentNames.length) {
+      _commitSingerNames();
+    } else {
+      _resetCommittedNames();
+    }
     _publishActiveColorPresets();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1186,6 +1306,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
     }
 
     final singer = _singerFromColorPreset(preset);
+    _commitSingerNames();
     setState(() {
       if (matchingIndexes.isEmpty) {
         _singerColors.add(singer);
@@ -1197,6 +1318,11 @@ class _AssExportScreenState extends State<AssExportScreen> {
         }
       }
     });
+    if (matchingIndexes.isEmpty) {
+      _resetCommittedNames();
+    } else {
+      _commitSingerNames();
+    }
     _publishActiveColorPresets();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1503,15 +1629,14 @@ class _AssExportScreenState extends State<AssExportScreen> {
     );
   }
 
-  void _publishActiveColorPresets() {
-    widget.colorPresetLibrary.setActivePresets(
-      _singerColorsForMatching()
-          .where((singer) => singer.prefix.trim().isNotEmpty)
-          .map(
-            (singer) => _colorPresetFromSinger(singer.prefix.trim(), singer),
-          ),
-    );
-  }
+  void _publishActiveColorPresets() =>
+      widget.colorPresetLibrary.setActivePresets(_activeColorPresets());
+
+  List<ColorPresetAsset> _activeColorPresets() => [
+    for (final singer in _singerColorsForMatching())
+      if (singer.prefix.trim().isNotEmpty)
+        _colorPresetFromSinger(singer.prefix.trim(), singer),
+  ];
 
   Future<String?> _showColorPresetNameDialog({
     String? title,
@@ -1610,6 +1735,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
         _singerColors[index] = result;
         _singerControllers[index].text = result.prefix;
       });
+      _commitSingerNames();
       _publishActiveColorPresets();
     }
   }
@@ -1899,6 +2025,8 @@ class _AssExportScreenState extends State<AssExportScreen> {
   }
 
   Future<void> _showTypographySettingsDialog() async {
+    _commitSingerNames();
+    await _iconCopies;
     await widget.avatarLibrary.refresh();
     if (!mounted) return;
     final fontService = FontService();
@@ -2129,11 +2257,13 @@ class _AssExportScreenState extends State<AssExportScreen> {
   Future<void> _executeExport(
     Future<void> Function(AssExportSettings) exportFunc,
   ) async {
+    _commitSingerNames();
     setState(() {
       _isExporting = true;
     });
 
     try {
+      await _iconCopies;
       await widget.avatarLibrary.refresh();
       if (!mounted) return;
       final settings = _getCurrentSettings();
@@ -2152,12 +2282,17 @@ class _AssExportScreenState extends State<AssExportScreen> {
     // A second tap while the subtitles and fonts are prepared would open the
     // preview twice.
     if (_isOpeningPreview) return;
+    final isRenamed = _commitSingerNames();
     setState(() => _isOpeningPreview = true);
 
     File tempFile;
     String fontSandboxDir;
     var needsBars = false;
     try {
+      // The renamed lyrics arrive with the next frame.
+      if (isRenamed) await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      await _iconCopies;
       await widget.avatarLibrary.refresh();
       if (!mounted) return;
       final settings = _getCurrentSettings();
@@ -2440,24 +2575,31 @@ class _AssExportScreenState extends State<AssExportScreen> {
         child: Row(
           children: [
             Expanded(
-              child: TextField(
-                controller: controller,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-                decoration: InputDecoration(
-                  hintText: hintText ?? context.l10n.linePrefix,
-                  hintStyle: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w400,
-                    color: theme.colorScheme.onSurfaceVariant.withValues(
-                      alpha: 0.6,
-                    ),
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onFocusChange: (hasFocus) {
+                  if (!hasFocus && mounted) _commitSingerNames();
+                },
+                child: TextField(
+                  controller: controller,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                  decoration: InputDecoration(
+                    hintText: hintText ?? context.l10n.linePrefix,
+                    hintStyle: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w400,
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.6,
+                      ),
+                    ),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                  ),
+                  onChanged: onPrefixChanged,
                 ),
-                onChanged: onPrefixChanged,
               ),
             ),
             const SizedBox(width: 16),

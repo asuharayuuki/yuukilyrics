@@ -7,6 +7,7 @@ import '../models/lyric_ast.dart';
 import '../models/ass_export_settings.dart';
 import 'font_service.dart';
 import 'open_type_font.dart';
+import 'singer_names.dart';
 
 part 'ass_exporter/document.dart';
 part 'ass_exporter/blocks.dart';
@@ -110,11 +111,13 @@ class AssExporter {
     }
 
     SingerColorInfo? previewSinger;
+    final singersWithIcon = settings.singerAvatarPaths.keys
+        .map(SingerNames.key)
+        .toSet();
     for (final singer in settings.singerColors) {
-      if (singer.prefix
-          .split('/')
-          .map((part) => part.trim())
-          .any(settings.singerAvatarPaths.containsKey)) {
+      if (SingerNames.parts(
+        singer.prefix,
+      ).map(SingerNames.key).any(singersWithIcon.contains)) {
         previewSinger = singer;
         break;
       }

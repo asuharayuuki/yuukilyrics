@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/color_preset_asset.dart';
 import 'atomic_file_writer.dart';
+import 'singer_names.dart';
 
 class ColorPresetLibraryService extends ChangeNotifier {
   static const markdownHeader = <String>[
@@ -160,6 +161,8 @@ class ColorPresetLibraryService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Renames [preset], and the singer in presets for several of them:
+  /// renaming `A` to `C` turns `A/B` into `C/B`.
   Future<void> rename(ColorPresetAsset preset, String newName) async {
     final name = newName.trim();
     final error = validateName(name);
@@ -170,7 +173,17 @@ class ColorPresetLibraryService extends ChangeNotifier {
     if (duplicateIndex >= 0 && duplicateIndex != currentIndex) {
       throw StateError('A preset with the same name already exists.');
     }
-    _presets[currentIndex] = _presets[currentIndex].renamed(name);
+    final before = [for (final item in _presets) item.name];
+    final after = [...before]..[currentIndex] = name;
+    final plan = SingerNames.planRenames(before, after);
+    for (var index = 0; index < _presets.length; index++) {
+      if (plan.names[index] == before[index]) continue;
+      // Names are unique here regardless of case.
+      if (index != currentIndex && _indexOfName(plan.names[index]) >= 0) {
+        continue;
+      }
+      _presets[index] = _presets[index].renamed(plan.names[index]);
+    }
     await _write();
     notifyListeners();
   }
