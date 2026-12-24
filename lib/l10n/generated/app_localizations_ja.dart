@@ -1059,4 +1059,40 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get previewNotWideNotice =>
       'この動画は 16:9 ではありません。プレビューでは歌詞を縮めて動画に収めています。書き出す動画は黒い帯を足して 16:9 になり、歌詞は通常の大きさになります。';
+
+  @override
+  String singerIconsShown(Object count, Object singers) {
+    return '表示する（$singers人中$count人）';
+  }
+
+  @override
+  String get singerIconsHidden => '表示しない';
+
+  @override
+  String matchingSingerIcon(Object name) {
+    return '「$name」（名前が一致）';
+  }
+
+  @override
+  String chosenSingerIcon(Object name) {
+    return '「$name」（手動で選択）';
+  }
+
+  @override
+  String get noMatchingSingerIcon => '同じ名前のアイコンがありません';
+
+  @override
+  String get noSingerIcon => 'アイコンなし';
+
+  @override
+  String chooseSingerIcon(Object singer) {
+    return '「$singer」のアイコン';
+  }
+
+  @override
+  String get singerIconsNeedSingers => '配色に歌手名を入力すると、ここでアイコンを選べます。';
+
+  @override
+  String get singerIconsSessionOnly =>
+      'ここでの変更はアプリを閉じるまで有効です。アイコンのファイル名は変わりません。';
 }

@@ -1058,4 +1058,39 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get previewNotWideNotice =>
       '此视频不是 16:9。预览中歌词会缩小以适应画面；导出的视频会添加黑边变为 16:9，歌词为正常大小。';
+
+  @override
+  String singerIconsShown(Object count, Object singers) {
+    return '显示（$singers 人中 $count 人）';
+  }
+
+  @override
+  String get singerIconsHidden => '不显示';
+
+  @override
+  String matchingSingerIcon(Object name) {
+    return '“$name”（名称一致）';
+  }
+
+  @override
+  String chosenSingerIcon(Object name) {
+    return '“$name”（手动选择）';
+  }
+
+  @override
+  String get noMatchingSingerIcon => '没有同名图标';
+
+  @override
+  String get noSingerIcon => '无图标';
+
+  @override
+  String chooseSingerIcon(Object singer) {
+    return '“$singer”的图标';
+  }
+
+  @override
+  String get singerIconsNeedSingers => '在配色中输入歌手名后，即可在此选择图标。';
+
+  @override
+  String get singerIconsSessionOnly => '此处的更改在关闭应用前有效，不会更改图标文件名。';
 }

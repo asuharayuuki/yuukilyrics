@@ -192,7 +192,7 @@ void main() {
     });
   });
 
-  testWidgets('renaming a row renames A/B, the lyrics and the icon', (
+  testWidgets('renaming a row renames A/B and the lyrics and keeps the icon', (
     tester,
   ) async {
     late Directory directory;
@@ -202,6 +202,7 @@ void main() {
     });
     addTearDown(() => directory.deleteSync(recursive: true));
     final icons = _Library(directory);
+    await tester.runAsync(icons.refresh);
     final fonts = FontLibraryService();
     final presets = ColorPresetLibraryService();
     final lyrics = LyricsStateService()..loadLrcText('A[1]あ\nA/B[1]い\nB[1]う');
@@ -257,7 +258,6 @@ void main() {
     );
     expect(presets.activePresets.map((item) => item.name), ['C', 'B', 'C/B']);
 
-    // Exporting right away waits for the icon.
     await tester.tap(find.byIcon(Icons.download));
     await tester.pumpAndSettle();
     await tester.tap(find.text('ASS 字幕を出力'));
@@ -267,7 +267,10 @@ void main() {
       );
       await tester.pump();
     }
-    expect(exported!.singerAvatarPaths.keys, unorderedEquals(['A', 'C']));
+    // The singer keeps the icon, whose file is neither renamed nor copied.
+    final icon = p.join(directory.path, 'A.png');
+    expect(exported!.singerAvatarPaths, {'A': icon, 'c': icon});
+    expect(directory.listSync().map((file) => file.path), [icon]);
     expect(exported!.singerColors.map((s) => s.prefix), ['C', 'B', 'C/B']);
   });
 }

@@ -32,10 +32,6 @@ class SingerAvatarLibraryService extends ChangeNotifier {
     ),
   );
 
-  Map<String, String> get assetPathsBySinger => Map.unmodifiable({
-    for (final asset in _assetsByKey.values) asset.singerName: asset.path,
-  });
-
   Future<String> getLibraryDirectory() async {
     if (_libraryDirectory != null) return _libraryDirectory!;
     final documents = await getApplicationDocumentsDirectory();
@@ -183,22 +179,6 @@ class SingerAvatarLibraryService extends ChangeNotifier {
       }
     }
     await refresh();
-  }
-
-  /// Lets [to] use the icon of [from] as well, unless it has one of its own.
-  /// Returns whether an icon was added.
-  Future<bool> copyIcon({required String from, required String to}) async {
-    final name = to.trim();
-    if (validateSingerName(name) != null) return false;
-    await refresh();
-    final source = findBySinger(from);
-    if (source == null || containsSinger(name)) return false;
-    await importImage(
-      sourcePath: source.path,
-      singerName: name,
-      replaceExisting: false,
-    );
-    return true;
   }
 
   Future<void> renameSinger({

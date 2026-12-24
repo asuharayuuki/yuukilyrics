@@ -28,7 +28,9 @@ import 'package:flutter/services.dart'
         FilteringTextInputFormatter,
         LengthLimitingTextInputFormatter;
 import '../services/ffmpeg_service.dart';
+import '../models/singer_avatar_asset.dart';
 import '../services/singer_avatar_library_service.dart';
+import '../services/singer_icon_bindings.dart';
 import '../services/singer_names.dart';
 import '../services/typography_settings_service.dart';
 import '../services/wide_frame.dart';
@@ -41,6 +43,7 @@ import '../widgets/overlay_portal_semantics.dart';
 
 part 'ass_export/page_state.dart';
 part 'ass_export/singer_color_import.dart';
+part 'ass_export/singer_icon_sheet.dart';
 part 'ass_export/line_alignment_dialog.dart';
 part 'ass_export/typography_dialog.dart';
 part 'ass_export/color_picker_dialog.dart';
@@ -746,7 +749,52 @@ class _AssExportScreenState extends State<AssExportScreen> {
           onChanged: (value) =>
               setState(() => _showSingerPrefixesInAss = value),
         ),
+        _buildDivider(),
+        _buildSingerIconTile(),
       ],
+    );
+  }
+
+  Widget _buildSingerIconTile() => ListenableBuilder(
+    // The active presets change with every letter typed into a name.
+    listenable: Listenable.merge([
+      widget.avatarLibrary,
+      widget.colorPresetLibrary,
+    ]),
+    builder: (context, _) {
+      final icons = _pageState._singerIcons;
+      final singers = _singersOf([
+        for (final singer in _singerColorsForMatching()) singer.prefix,
+      ]);
+      final count = singers
+          .where((singer) => icons.iconOf(singer, widget.avatarLibrary) != null)
+          .length;
+      return _buildSettingTile(
+        icon: Icons.account_circle_outlined,
+        title: context.l10n.singerIconSection,
+        subtitle: icons.isShown
+            ? context.l10n.singerIconsShown(count, singers.length)
+            : context.l10n.singerIconsHidden,
+        onTap: _showSingerIconSheet,
+      );
+    },
+  );
+
+  Future<void> _showSingerIconSheet() async {
+    _commitSingerNames();
+    unawaited(widget.avatarLibrary.refresh());
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => _SingerIconSheet(
+        bindings: _pageState._singerIcons,
+        library: widget.avatarLibrary,
+        names: [for (final singer in _singerColorsForMatching()) singer.prefix],
+        onChanged: () {
+          if (mounted) setState(() {});
+        },
+      ),
     );
   }
 
@@ -1013,7 +1061,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
   void _resetCommittedNames() => _committedNames = _currentNames;
 
   /// Applies finished name changes to the rows of several singers, to the
-  /// lyrics and to the icons. Returns whether there were any.
+  /// lyrics and to the choice of icons. Returns whether there were any.
   bool _commitSingerNames({bool isDisposing = false}) {
     final before = _committedNames;
     final current = _currentNames;
@@ -1043,6 +1091,11 @@ class _AssExportScreenState extends State<AssExportScreen> {
         plan.names[index].trim().isEmpty ? before[index] : plan.names[index],
     ];
     if (plan.markers.isEmpty) return false;
+    _pageState._singerIcons.renameSingers(
+      plan.markers,
+      _currentNames,
+      widget.avatarLibrary,
+    );
 
     final library = widget.colorPresetLibrary;
     final presets = _activeColorPresets();
@@ -1063,34 +1116,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
       setState(() {});
       notify();
     }
-    _iconCopies = _carryIcons(plan.markers, widget.avatarLibrary);
     return true;
-  }
-
-  Future<void> _iconCopies = Future.value();
-
-  /// Icons are found by the singer's name, so a renamed singer gets a copy of
-  /// the icon under the new name. The old one stays for other songs.
-  static Future<void> _carryIcons(
-    Map<String, String> renames,
-    SingerAvatarLibraryService library,
-  ) async {
-    // The library notifies its listeners at once, which must not happen while
-    // widgets are being removed.
-    await Future<void>.value();
-    for (final MapEntry(key: from, value: to) in renames.entries) {
-      final oldSingers = SingerNames.parts(from);
-      final newSingers = SingerNames.parts(to);
-      if (oldSingers.length != newSingers.length) continue;
-      for (final (index, singer) in oldSingers.indexed) {
-        if (singer == newSingers[index]) continue;
-        try {
-          await library.copyIcon(from: singer, to: newSingers[index]);
-        } catch (error) {
-          debugPrint('Could not carry over the icon of $singer: $error');
-        }
-      }
-    }
   }
 
   void _addSingerColor() {
@@ -2026,7 +2052,6 @@ class _AssExportScreenState extends State<AssExportScreen> {
 
   Future<void> _showTypographySettingsDialog() async {
     _commitSingerNames();
-    await _iconCopies;
     await widget.avatarLibrary.refresh();
     if (!mounted) return;
     final fontService = FontService();
@@ -2066,7 +2091,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
           singerAvatarSize: _singerAvatarSize,
           singerAvatarGap: _singerAvatarGap,
         ),
-        baseSettings: _getCurrentSettings(),
+        baseSettings: _getCurrentSettings(forStylePreview: true),
         fontSandboxDir: fontSandboxDir,
       ),
     );
@@ -2096,7 +2121,9 @@ class _AssExportScreenState extends State<AssExportScreen> {
     setState(() {});
   }
 
-  AssExportSettings _getCurrentSettings() {
+  /// [forStylePreview] keeps the icons even when they are not shown, as the
+  /// text style dialog has its own switch for them.
+  AssExportSettings _getCurrentSettings({bool forStylePreview = false}) {
     return AssExportSettings(
       fontName: _fontName,
       customFontPath: _customFontPath,
@@ -2129,7 +2156,9 @@ class _AssExportScreenState extends State<AssExportScreen> {
       lyricsBottomMargin: _lyricsBottomMargin.toInt(),
       singerAvatarSize: _singerAvatarSize?.toInt(),
       singerAvatarGap: _singerAvatarGap.toInt(),
-      singerAvatarPaths: widget.avatarLibrary.assetPathsBySinger,
+      singerAvatarPaths: _pageState._singerIcons.isShown || forStylePreview
+          ? _pageState._singerIcons.paths(widget.avatarLibrary)
+          : const {},
       blurLevel: _blurLevel,
       resolutionHeight: _resolutionHeight,
     );
@@ -2263,7 +2292,6 @@ class _AssExportScreenState extends State<AssExportScreen> {
     });
 
     try {
-      await _iconCopies;
       await widget.avatarLibrary.refresh();
       if (!mounted) return;
       final settings = _getCurrentSettings();
@@ -2292,7 +2320,6 @@ class _AssExportScreenState extends State<AssExportScreen> {
       // The renamed lyrics arrive with the next frame.
       if (isRenamed) await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
-      await _iconCopies;
       await widget.avatarLibrary.refresh();
       if (!mounted) return;
       final settings = _getCurrentSettings();

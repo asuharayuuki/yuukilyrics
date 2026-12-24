@@ -1918,6 +1918,60 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'この動画は 16:9 ではありません。プレビューでは歌詞を縮めて動画に収めています。書き出す動画は黒い帯を足して 16:9 になり、歌詞は通常の大きさになります。'**
   String get previewNotWideNotice;
+
+  /// No description provided for @singerIconsShown.
+  ///
+  /// In ja, this message translates to:
+  /// **'表示する（{singers}人中{count}人）'**
+  String singerIconsShown(Object count, Object singers);
+
+  /// No description provided for @singerIconsHidden.
+  ///
+  /// In ja, this message translates to:
+  /// **'表示しない'**
+  String get singerIconsHidden;
+
+  /// No description provided for @matchingSingerIcon.
+  ///
+  /// In ja, this message translates to:
+  /// **'「{name}」（名前が一致）'**
+  String matchingSingerIcon(Object name);
+
+  /// No description provided for @chosenSingerIcon.
+  ///
+  /// In ja, this message translates to:
+  /// **'「{name}」（手動で選択）'**
+  String chosenSingerIcon(Object name);
+
+  /// No description provided for @noMatchingSingerIcon.
+  ///
+  /// In ja, this message translates to:
+  /// **'同じ名前のアイコンがありません'**
+  String get noMatchingSingerIcon;
+
+  /// No description provided for @noSingerIcon.
+  ///
+  /// In ja, this message translates to:
+  /// **'アイコンなし'**
+  String get noSingerIcon;
+
+  /// No description provided for @chooseSingerIcon.
+  ///
+  /// In ja, this message translates to:
+  /// **'「{singer}」のアイコン'**
+  String chooseSingerIcon(Object singer);
+
+  /// No description provided for @singerIconsNeedSingers.
+  ///
+  /// In ja, this message translates to:
+  /// **'配色に歌手名を入力すると、ここでアイコンを選べます。'**
+  String get singerIconsNeedSingers;
+
+  /// No description provided for @singerIconsSessionOnly.
+  ///
+  /// In ja, this message translates to:
+  /// **'ここでの変更はアプリを閉じるまで有効です。アイコンのファイル名は変わりません。'**
+  String get singerIconsSessionOnly;
 }
 
 class _AppLocalizationsDelegate

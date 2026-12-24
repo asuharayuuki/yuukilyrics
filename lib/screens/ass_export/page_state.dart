@@ -43,6 +43,9 @@ class AssExportPageState {
   double _lyricsBottomMargin = 50.0;
   double? _singerAvatarSize;
   double _singerAvatarGap = 0.0;
+
+  /// Not saved: which icon belongs to which singer is up to the song.
+  final SingerIconBindings _singerIcons = SingerIconBindings();
   int _blurLevel = 0;
   int _resolutionHeight = 1080;
   String _resolutionText = '1080';
