@@ -7,6 +7,7 @@ import '../services/color_preset_library_service.dart';
 import '../models/lyric_ast.dart';
 import '../models/color_preset_asset.dart';
 import '../l10n/l10n.dart';
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:io' show Platform;
 import 'dart:ui' as ui;
@@ -105,6 +106,13 @@ class _LyricsEditorState extends State<LyricsEditor> {
   int _currentActiveLine = -1;
   int _lastActiveCursorLine = -1;
   String? _lastActiveCursorSignature;
+
+  /// Runs from the moment the user stops scrolling the lyrics. Until it ends,
+  /// playback does not scroll them back to the line being sung.
+  Timer? _followDelay;
+  bool _isUserScrolling = false;
+  bool _missedFollow = false;
+  static const _followDelayDuration = Duration(seconds: 3);
   double? _pinchStartDistance;
   double _pinchStartScale = 1.0;
   double _pinchStartHorizontalOffset = 0;
@@ -159,6 +167,7 @@ class _LyricsEditorState extends State<LyricsEditor> {
 
   @override
   void dispose() {
+    _followDelay?.cancel();
     _textScrollController.removeListener(_syncGutterScroll);
     _textController.removeListener(_onTextChanged);
     _scrollController.removeListener(_saveStandardVerticalOffset);
@@ -215,6 +224,7 @@ class _LyricsEditorState extends State<LyricsEditor> {
   void didUpdateWidget(LyricsEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isTextMode != oldWidget.isTextMode) {
+      _isUserScrolling = false;
       if (widget.isTextMode) {
         // Switching TO Text Mode
         final sel = widget.lyricsState.selectionPath;
@@ -360,10 +370,46 @@ class _LyricsEditorState extends State<LyricsEditor> {
         // If tagging mode is active, do NOT auto-scroll based on audio playback time
         // to avoid layout fights/conflicts with manual scrolling or cursor scrolling.
         if (widget.lyricsState.activeCursor == null) {
-          _scrollToLine(newActiveLine, 0.1);
+          if (_isUserScrolling || _followDelay != null) {
+            _missedFollow = true;
+          } else {
+            _scrollToLine(newActiveLine, 0.1);
+          }
         }
       }
     }
+  }
+
+  /// Follows scrolling by touch, mouse wheel or scrollbar. Scrolling done by
+  /// the app itself has no direction and is not reported here.
+  bool _onUserScroll(UserScrollNotification notification) {
+    _isUserScrolling = notification.direction != ScrollDirection.idle;
+    if (_isUserScrolling) {
+      _followDelay?.cancel();
+      _followDelay = null;
+    } else {
+      _restartFollowDelay();
+    }
+    return false;
+  }
+
+  void _restartFollowDelay() {
+    _followDelay?.cancel();
+    _followDelay = Timer(_followDelayDuration, () {
+      _followDelay = null;
+      final missed = _missedFollow;
+      _missedFollow = false;
+      // While tagging, the lyrics follow the cursor instead.
+      if (!mounted ||
+          widget.isTextMode ||
+          _currentActiveLine < 0 ||
+          widget.lyricsState.activeCursor != null) {
+        return;
+      }
+      if (missed || (widget.mediaPlayer?.isPlaying ?? false)) {
+        _scrollToLine(_currentActiveLine, 0.1);
+      }
+    });
   }
 
   void _scrollToLine(int lineIdx, double targetAlignment) {
@@ -554,6 +600,7 @@ class _LyricsEditorState extends State<LyricsEditor> {
         (_pinchStartVerticalOffset + _pinchFocalPoint.dy) * ratio -
         _pinchFocalPoint.dy;
     final revision = ++_scaleRevision;
+    _restartFollowDelay();
     _lyricsScale.value = nextScale;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || revision != _scaleRevision) return;
@@ -775,8 +822,9 @@ class _LyricsEditorState extends State<LyricsEditor> {
         onPointerCancel: _handleScalePointerEnd,
         onPointerPanZoomStart: _handlePanZoomStart,
         onPointerPanZoomUpdate: _handlePanZoomUpdate,
-        child: Container(
+        child: NotificationListener<UserScrollNotification>(
           key: _verticalViewportKey,
+          onNotification: _onUserScroll,
           child: Scrollbar(
             controller: _scrollController,
             child: SingleChildScrollView(

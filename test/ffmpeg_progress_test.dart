@@ -104,6 +104,8 @@ void main() {
             '640x480',
             '1080x1920',
             '2560x1080',
+            '1080x1080',
+            '1920x1088',
           ])
             size: outputSize(size),
         },
@@ -114,9 +116,27 @@ void main() {
           '640x480': '854x480',
           '1080x1920': '1920x1080',
           '2560x1080': '2560x1440',
+          '1080x1080': '1920x1080',
+          '1920x1088': '1920x1080',
         },
       );
     }, skip: hasFfmpeg ? false : 'ffmpeg is not installed');
+  });
+
+  test('displaySize applies the pixel shape and the rotation', () {
+    expect(FfmpegService.displaySize(1920, 1080), (width: 1920, height: 1080));
+    expect(FfmpegService.displaySize(1920, 1080, rotation: -90), (
+      width: 1080,
+      height: 1920,
+    ));
+    expect(FfmpegService.displaySize(720, 480, sampleAspectRatio: '32:27'), (
+      width: 853,
+      height: 480,
+    ));
+    expect(FfmpegService.displaySize(720, 480, sampleAspectRatio: '0:1'), (
+      width: 720,
+      height: 480,
+    ));
   });
 
   test('escapeFilterPath escapes for the option and then for the graph', () {

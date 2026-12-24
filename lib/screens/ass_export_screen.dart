@@ -30,6 +30,7 @@ import 'package:flutter/services.dart'
 import '../services/ffmpeg_service.dart';
 import '../services/singer_avatar_library_service.dart';
 import '../services/typography_settings_service.dart';
+import '../services/wide_frame.dart';
 import 'dart:math';
 import '../l10n/l10n.dart';
 import '../widgets/font_face_preview_text.dart';
@@ -388,9 +389,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
     final res = await FfmpegService().getVideoResolution(mediaPath);
     if (res == null || !mounted || widget.mediaFilePath != mediaPath) return;
 
-    int w = res.width;
-    int h = res.height;
-    int paddedHeight = (max(h.toDouble(), w * 9.0 / 16.0) / 2.0).ceil() * 2;
+    final paddedHeight = WideFrame.exportSize(res.width, res.height).height;
     setState(() {
       _pageState._sourceResolutionPath = mediaPath;
       _baselineResolutionHeight = paddedHeight;
@@ -2157,6 +2156,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
 
     File tempFile;
     String fontSandboxDir;
+    var needsBars = false;
     try {
       await widget.avatarLibrary.refresh();
       if (!mounted) return;
@@ -2178,6 +2178,17 @@ class _AssExportScreenState extends State<AssExportScreen> {
         latinFont: settings.latinFont,
       );
       fontSandboxDir = await fontService.getSandboxFontsDir();
+
+      try {
+        final size = await FfmpegService().getVideoResolution(
+          widget.mediaFilePath!,
+        );
+        needsBars =
+            size != null && !WideFrame.matches(size.width / size.height);
+      } catch (error) {
+        // The preview then finds out from the player.
+        debugPrint('Could not read the video size: $error');
+      }
     } catch (error) {
       // For example, a selected font file that was removed or renamed.
       if (mounted) {
@@ -2201,6 +2212,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
             mediaPath: widget.mediaFilePath!,
             assFilePath: tempFile.path,
             fontSandboxDir: fontSandboxDir,
+            needsBars: needsBars,
           ),
         ),
       );

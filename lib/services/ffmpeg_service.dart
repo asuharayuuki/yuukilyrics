@@ -177,6 +177,25 @@ class FfmpegService {
       ? const ['-c:a', 'copy']
       : const ['-c:a', 'aac', '-b:a', '192k'];
 
+  /// The size a stored picture is displayed at: with square pixels, given
+  /// its [sampleAspectRatio] such as `32:27`, and turned by [rotation].
+  @visibleForTesting
+  static ({int width, int height}) displaySize(
+    int width,
+    int height, {
+    String? sampleAspectRatio,
+    num rotation = 0,
+  }) {
+    final parts = (sampleAspectRatio ?? '').split(':').map(int.tryParse);
+    if (parts.length == 2 && !parts.contains(null) && !parts.contains(0)) {
+      width = (width * parts.first! / parts.last!).round();
+    }
+    return rotation.round() % 180 == 0
+        ? (width: width, height: height)
+        : (width: height, height: width);
+  }
+
+  /// Returns the size the video is displayed at, or null without a video.
   Future<({int width, int height})?> getVideoResolution(
     String videoPath,
   ) async {
@@ -187,9 +206,19 @@ class FfmpegService {
       final regex = RegExp(r"Video:.*? (\d{3,5})x(\d{3,5})");
       final match = regex.firstMatch(output);
       if (match != null) {
-        return (
-          width: int.parse(match.group(1)!),
-          height: int.parse(match.group(2)!),
+        final details = output.substring(match.start);
+        return displaySize(
+          int.parse(match.group(1)!),
+          int.parse(match.group(2)!),
+          sampleAspectRatio: RegExp(
+            r'^[^\n]*\[SAR (\d+:\d+)',
+          ).firstMatch(details)?.group(1),
+          rotation: num.parse(
+            RegExp(
+                  r'rotation of (-?[\d.]+) degrees',
+                ).firstMatch(details)?.group(1) ??
+                '0',
+          ),
         );
       }
       return null;
@@ -203,7 +232,18 @@ class FfmpegService {
             final width = stream.getWidth();
             final height = stream.getHeight();
             if (width != null && height != null) {
-              return (width: width, height: height);
+              num rotation = 0;
+              final sideData = stream.getAllProperties()?['side_data_list'];
+              for (final item in sideData is List ? sideData : const []) {
+                final value = item is Map ? item['rotation'] : null;
+                if (value is num) rotation = value;
+              }
+              return displaySize(
+                width,
+                height,
+                sampleAspectRatio: stream.getSampleAspectRatio(),
+                rotation: rotation,
+              );
             }
           }
         }
@@ -425,8 +465,8 @@ class FfmpegService {
     return escape(option, RegExp(r"[\\'\[\],;]"));
   }
 
-  // Within 1% of 16:9 (854x480, 1366x768, 1920x1088) counts as 16:9.
-  static const _isWide = 'lt(abs(iw/ih*9/16-1),0.01)';
+  // 16:9 up to rounding, as in WideFrame.matches.
+  static const _isWide = 'lt(abs(iw/ih*9/16-1),0.003)';
 
   // A tall video keeps its long side: 1080x1920 fits into 1920x1080 rather
   // than growing to 3414x1920, which hardware encoders may refuse.
@@ -610,6 +650,7 @@ class FfmpegService {
         RegExp(r'^temp_modified_\d+\.ass$'),
         RegExp(r'^temp_export\.ass$'),
         RegExp(r'^preview_temp\.ass$'),
+        RegExp(r'^preview_bars\.glsl$'),
         RegExp(r'^ass_style_preview_\d+\.(ass|png)$'),
         RegExp(r'^yuukilyrics_waveform_\d+\.pcm$'),
         RegExp(r'_hardsub\.mp4$'),

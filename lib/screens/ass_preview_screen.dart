@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'dart:async';
 import 'dart:io';
 
 import '../l10n/l10n.dart';
 import '../services/ass_frame_fit.dart';
+import '../services/wide_frame.dart';
 import '../utils/constants.dart';
 
 class AssPreviewScreen extends StatefulWidget {
@@ -14,11 +17,16 @@ class AssPreviewScreen extends StatefulWidget {
   final String assFilePath;
   final String? fontSandboxDir;
 
+  /// Whether the video is known not to be 16:9. Desktop and iOS then have to
+  /// draw with the GPU, which the shader for the black bars needs.
+  final bool needsBars;
+
   const AssPreviewScreen({
     super.key,
     required this.mediaPath,
     required this.assFilePath,
     this.fontSandboxDir,
+    this.needsBars = false,
   });
 
   @override
@@ -62,8 +70,8 @@ class _AssPreviewScreenState extends State<AssPreviewScreen> {
     });
     controller = VideoController(
       player,
-      configuration: const VideoControllerConfiguration(
-        enableHardwareAcceleration: false,
+      configuration: VideoControllerConfiguration(
+        enableHardwareAcceleration: widget.needsBars,
       ),
     );
 
@@ -90,26 +98,23 @@ class _AssPreviewScreenState extends State<AssPreviewScreen> {
 
       await player.open(Media(widget.mediaPath), play: false);
       if (_isClosing) return;
-      final aspect = await _pictureAspect();
+      final picture = await _pictureShape();
       if (_isClosing) return;
-      if (aspect != null && !AssFrameFit.isWide(aspect)) {
-        final file = File(widget.assFilePath);
-        await file.writeAsString(
-          AssFrameFit.apply(await file.readAsString(), aspect),
-        );
-        if (!mounted || _isClosing) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.l10n.previewNotWideNotice),
-            duration: const Duration(seconds: 6),
-          ),
-        );
+      var hasBars = false;
+      if (picture != null && !WideFrame.matches(picture.aspect)) {
+        hasBars = await _addBars(picture);
+        if (_isClosing) return;
+        if (!hasBars) await _fitLyrics(picture.aspect);
+        if (_isClosing) return;
       }
-      await player.setSubtitleTrack(
-        SubtitleTrack.uri(Uri.file(widget.assFilePath).toString()),
-      );
+      await _loadLyrics();
       if (_isClosing) return;
       await player.play();
+      if (hasBars && !await _barsAreShown() && !_isClosing) {
+        await _removeBars();
+        await _fitLyrics(picture!.aspect);
+        if (!_isClosing) await _loadLyrics();
+      }
     } catch (e) {
       if (mounted && !_isClosing) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -122,25 +127,101 @@ class _AssPreviewScreenState extends State<AssPreviewScreen> {
     }
   }
 
-  /// Width divided by height of the picture as displayed, or null for media
-  /// without one.
-  Future<double?> _pictureAspect() async {
-    double? aspectOf(VideoParams params) {
+  Future<void> _loadLyrics() => player.setSubtitleTrack(
+    SubtitleTrack.uri(Uri.file(widget.assFilePath).toString()),
+  );
+
+  /// Shows the video in a 16:9 frame with black bars, as it is exported.
+  ///
+  /// mpv is told that the picture is 16:9, so the frame and the lyrics get
+  /// that shape, and a shader undoes the stretching of the picture itself.
+  /// Returns false where that is not possible.
+  Future<bool> _addBars(
+    ({double aspect, int height, bool turned}) picture,
+  ) async {
+    final native = player.platform;
+    if (native is! NativePlayer) return false;
+    // Android always draws with the GPU.
+    if (!Platform.isAndroid && !widget.needsBars) return false;
+    // The frame is as high as the picture. For a tall 4K video it would be
+    // larger than many GPUs can draw.
+    if (picture.height * WideFrame.aspect > _maxFrameWidth) return false;
+
+    final directory = await getTemporaryDirectory();
+    final shader = File(p.join(directory.path, 'preview_bars.glsl'));
+    await shader.writeAsString(WideFrame.barsShader(picture.aspect));
+    if (_isClosing) return false;
+    await native.setProperty('glsl-shaders', shader.path);
+    // Otherwise the characters would be stretched like the picture.
+    await native.setProperty('sub-ass-vsfilter-aspect-compat', 'no');
+    // This applies before the video is turned.
+    await native.setProperty(
+      'video-aspect-override',
+      picture.turned ? '9:16' : '16:9',
+    );
+    return true;
+  }
+
+  static const _maxFrameWidth = 4600;
+
+  /// Whether mpv runs the shader. Only Android reports what it draws; without
+  /// a report the shader is taken to run.
+  Future<bool> _barsAreShown() async {
+    final native = player.platform;
+    if (native is! NativePlayer) return true;
+    var passes = '';
+    for (var attempt = 0; attempt < 6; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (_isClosing) return true;
+      passes = await native.getProperty('vo-passes');
+      if (passes.contains(WideFrame.shaderName)) return true;
+    }
+    return !passes.contains('desc');
+  }
+
+  Future<void> _removeBars() async {
+    final native = player.platform;
+    if (native is! NativePlayer) return;
+    await native.setProperty('glsl-shaders', '');
+    await native.setProperty('sub-ass-vsfilter-aspect-compat', 'yes');
+    await native.setProperty('video-aspect-override', '-1');
+  }
+
+  /// Without the 16:9 frame, scales the lyrics down to fit the picture.
+  Future<void> _fitLyrics(double aspect) async {
+    final file = File(widget.assFilePath);
+    await file.writeAsString(
+      AssFrameFit.apply(await file.readAsString(), aspect),
+    );
+    if (!mounted || _isClosing) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.l10n.previewNotWideNotice),
+        duration: const Duration(seconds: 6),
+      ),
+    );
+  }
+
+  /// The shape of the picture as displayed, or null for media without one.
+  Future<({double aspect, int height, bool turned})?> _pictureShape() async {
+    ({double aspect, int height, bool turned})? shapeOf(VideoParams params) {
       final width = params.dw ?? 0;
       final height = params.dh ?? 0;
       if (width <= 0 || height <= 0) return null;
-      final isTurned = (params.rotate ?? 0) % 180 != 0;
-      return isTurned ? height / width : width / height;
+      final turned = (params.rotate ?? 0) % 180 != 0;
+      return turned
+          ? (aspect: height / width, height: width, turned: true)
+          : (aspect: width / height, height: height, turned: false);
     }
 
-    final known = aspectOf(player.state.videoParams);
+    final known = shapeOf(player.state.videoParams);
     if (known != null) return known;
     // They arrive with the first decoded frame, and never for audio files.
     final extension = widget.mediaPath.split('.').last.toLowerCase();
     if (!kVideoExtensions.contains(extension)) return null;
     return player.stream.videoParams
-        .map(aspectOf)
-        .firstWhere((aspect) => aspect != null, orElse: () => null)
+        .map(shapeOf)
+        .firstWhere((shape) => shape != null, orElse: () => null)
         .timeout(const Duration(seconds: 3), onTimeout: () => null);
   }
 
