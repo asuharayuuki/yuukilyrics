@@ -71,6 +71,12 @@ void main() {
       expect(plan(['A', 'B'], ['B', 'A']).markers, isEmpty);
     });
 
+    test('two singers do not become one twice', () {
+      final result = plan(['A', 'A/B'], ['B', 'A/B']);
+      expect(result.names, ['B', 'A/B']);
+      expect(result.markers, {'A': 'B'});
+    });
+
     test('a name for several singers can be renamed as a whole', () {
       final result = plan(['A', 'B', 'A/B'], ['A', 'B', '全員']);
       expect(result.names, ['A', 'B', '全員']);
@@ -96,8 +102,8 @@ void main() {
         );
       addTearDown(state.dispose);
       expect(
-        state.renameMarkers({'A': 'C', 'A/B': 'C/B'}, ['A', 'B', 'A/B']),
-        isTrue,
+        state.renameMarkers({'A': 'C', 'A/B': 'C/B'}, ['A', 'B', 'A/B']).count,
+        2,
       );
       expect(
         state.rawText,
@@ -105,7 +111,9 @@ void main() {
         'C/B[1|00:03:00]い[10|00:04:00] B[1|00:04:00]{歌|[1]うた}\n'
         '[1]う',
       );
-      expect(state.renameMarkers({'X': 'Y'}, ['X']), isFalse);
+      final unused = state.renameMarkers({'X': 'Y'}, ['X']);
+      expect(unused.count, 0);
+      expect(unused.kept, isEmpty);
     });
 
     test('keeps the tagging cursor on its check', () {
@@ -119,10 +127,28 @@ void main() {
       expect(state.activeCursor, cursor);
     });
 
+    test('leaves the words alone when the new name is in the lyrics', () {
+      // The row is left over from another song, and `A` is an English word.
+      const text = 'Yuki[1]I [1]Am [1]A [1]girl';
+      final state = LyricsStateService()..loadLrcText(text);
+      addTearDown(state.dispose);
+      final result = state.renameMarkers({'A': 'Yuki'}, ['A']);
+      expect(result.count, 0);
+      expect(result.kept, ['A']);
+      expect(state.rawText, text);
+    });
+
+    test('a name can be shortened, and other markers may contain it', () {
+      final state = LyricsStateService()..loadLrcText('Yukiko[1]あ\nYuri[1]い');
+      addTearDown(state.dispose);
+      state.renameMarkers({'Yukiko': 'Yu'}, ['Yukiko', 'Yuri']);
+      expect(state.rawText, 'Yu[1]あ\nYuri[1]い');
+    });
+
     test('refuses a name that would be read as a tag', () {
       final state = LyricsStateService()..loadLrcText('A[1]あ');
       addTearDown(state.dispose);
-      expect(state.renameMarkers({'A': '[1]'}, ['A']), isFalse);
+      expect(state.renameMarkers({'A': '[1]'}, ['A']).kept, ['A']);
       expect(state.rawText, 'A[1]あ');
     });
   });
@@ -239,6 +265,17 @@ void main() {
       await tester.pump();
       await tester.enterText(_nameFields().last, name);
     }
+    // Switching to another window in the middle of a name is not its end.
+    final windowed = _nameFields().at(1);
+    await tester.enterText(windowed, 'Half');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.enterText(windowed, 'A');
+
     // Naming new rows is not a rename.
     expect(lyrics.rawText, 'A[1]あ\nA/B[1]い\nB[1]う');
 

@@ -332,4 +332,7 @@
   ,"chooseSingerIcon": "“{singer}”的图标"
   ,"singerIconsNeedSingers": "在配色中输入歌手名后，即可在此选择图标。"
   ,"singerIconsSessionOnly": "此处的更改在关闭应用前有效，不会更改图标文件名。"
+  ,"undo": "撤销"
+  ,"markersRenamed": "歌词中的歌手名也已更改 {count} 处。"
+  ,"markersKept": "歌词中的“{names}”未更改，因为新名称已出现在歌词中，或包含不可用的字符。"
 }

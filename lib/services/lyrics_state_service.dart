@@ -65,6 +65,10 @@ class TaggingSlot {
   int get hashCode => Object.hash(lineIndex, nodeIndex, slotIndex);
 }
 
+/// How many markers in the lyrics were renamed, and which of those in use kept
+/// their name.
+typedef MarkerRenameResult = ({int count, List<String> kept});
+
 class LyricsStateService extends ChangeNotifier {
   LyricDocument? _document;
   String _rawText = '';
@@ -357,17 +361,47 @@ class LyricsStateService extends ChangeNotifier {
   /// [markers] are all markers in use, so that `A` is not looked for inside
   /// `A/B`. Times, checks and readings stay as they are.
   ///
-  /// Returns whether the lyrics changed. Nothing changes when a new name
-  /// would not read back as plain text, such as `[1]`.
-  bool renameMarkers(Map<String, String> renames, Iterable<String> markers) {
+  /// A marker keeps its name when the new one is in the lyrics already, or
+  /// would not read back as plain text, such as `[1]`. Markers count anywhere
+  /// in the lyrics, so two singers, or a singer and the words sung, could not
+  /// be told apart again.
+  MarkerRenameResult renameMarkers(
+    Map<String, String> renames,
+    Iterable<String> markers,
+  ) {
     final document = _document;
-    if (document == null || renames.isEmpty) return false;
+    if (document == null || renames.isEmpty) return (count: 0, kept: const []);
     final known = SingerMarkers([...markers, ...renames.keys]);
-    var changed = false;
+
+    final used = <String>{};
+    final words = <String>[];
+    for (final node in document.lines.expand((line) => line.nodes)) {
+      final text = switch (node) {
+        LyricText(:final text) => text,
+        LyricRuby(:final baseText) => baseText,
+        _ => '',
+      };
+      for (final segment in known.split(text)) {
+        segment.isMarker ? used.add(segment.text) : words.add(segment.text);
+      }
+    }
+    final accepted = <String, String>{};
+    final kept = <String>[];
+    for (final MapEntry(key: from, value: to) in renames.entries) {
+      if (from == to || !used.contains(from)) continue;
+      if (used.contains(to) || words.any((word) => word.contains(to))) {
+        kept.add(from);
+      } else {
+        accepted[from] = to;
+      }
+    }
+    if (accepted.isEmpty) return (count: 0, kept: kept);
+
+    var count = 0;
     String rename(String marker) {
-      final name = renames[marker];
-      if (name == null || name == marker) return marker;
-      changed = true;
+      final name = accepted[marker];
+      if (name == null) return marker;
+      count++;
       return name;
     }
 
@@ -404,12 +438,11 @@ class LyricsStateService extends ChangeNotifier {
           ),
       ],
     );
-    if (!changed) return false;
     final rawText = renamed.toLrcString();
     final parsed = LrcParser.parseDocument(rawText);
     if (PlainTextEdit.plainTextOf(parsed) !=
         PlainTextEdit.plainTextOf(renamed)) {
-      return false;
+      return (count: 0, kept: [...kept, ...accepted.keys]);
     }
 
     final cursorIndex = _activeCursor == null
@@ -424,7 +457,7 @@ class LyricsStateService extends ChangeNotifier {
       _activeCursor = _allSlots[cursorIndex];
     }
     notifyListeners();
-    return true;
+    return (count: count, kept: kept);
   }
 
   bool togglePrefixBeforeSelection(

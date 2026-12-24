@@ -1972,6 +1972,24 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'ここでの変更はアプリを閉じるまで有効です。アイコンのファイル名は変わりません。'**
   String get singerIconsSessionOnly;
+
+  /// No description provided for @undo.
+  ///
+  /// In ja, this message translates to:
+  /// **'元に戻す'**
+  String get undo;
+
+  /// No description provided for @markersRenamed.
+  ///
+  /// In ja, this message translates to:
+  /// **'歌詞の中の歌手名も {count} か所変更しました。'**
+  String markersRenamed(Object count);
+
+  /// No description provided for @markersKept.
+  ///
+  /// In ja, this message translates to:
+  /// **'歌詞の中の「{names}」は変更していません。新しい名前が歌詞にすでにあるか、使えない文字を含むためです。'**
+  String markersKept(Object names);
 }
 
 class _AppLocalizationsDelegate

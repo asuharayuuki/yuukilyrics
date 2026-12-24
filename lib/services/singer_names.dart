@@ -72,6 +72,8 @@ class SingerNames {
       if (from != after[row].trim() || parts(from).length < 2) continue;
       final to = replaceParts(from, singers);
       if (to == from || isTaken(from, row) || isTaken(to, row)) continue;
+      // Renaming `A` to `B` must not turn `A/B` into `B/B`.
+      if (parts(to).toSet().length < parts(from).toSet().length) continue;
       names[row] = to;
       markers[from] = to;
     }

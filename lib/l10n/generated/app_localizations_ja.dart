@@ -1095,4 +1095,17 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get singerIconsSessionOnly =>
       'ここでの変更はアプリを閉じるまで有効です。アイコンのファイル名は変わりません。';
+
+  @override
+  String get undo => '元に戻す';
+
+  @override
+  String markersRenamed(Object count) {
+    return '歌詞の中の歌手名も $count か所変更しました。';
+  }
+
+  @override
+  String markersKept(Object names) {
+    return '歌詞の中の「$names」は変更していません。新しい名前が歌詞にすでにあるか、使えない文字を含むためです。';
+  }
 }

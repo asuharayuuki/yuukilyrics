@@ -1093,4 +1093,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get singerIconsSessionOnly => '此处的更改在关闭应用前有效，不会更改图标文件名。';
+
+  @override
+  String get undo => '撤销';
+
+  @override
+  String markersRenamed(Object count) {
+    return '歌词中的歌手名也已更改 $count 处。';
+  }
+
+  @override
+  String markersKept(Object names) {
+    return '歌词中的“$names”未更改，因为新名称已出现在歌词中，或包含不可用的字符。';
+  }
 }

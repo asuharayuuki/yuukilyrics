@@ -223,6 +223,46 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  /// Renames singer markers in the lyrics after their color rows, and says so:
+  /// the lyrics are on another page, and the names may be part of the words.
+  void _renameMarkersInLyrics(
+    Map<String, String> renames,
+    List<String> markers,
+  ) {
+    if (!mounted) return;
+    final before = _lyricsState.rawText;
+    final (:count, :kept) = _lyricsState.renameMarkers(renames, markers);
+    if (count == 0 && kept.isEmpty) return;
+    // The export page holds on to the lyrics it was given.
+    setState(() {});
+    final after = _lyricsState.rawText;
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        persist: false,
+        content: Text(
+          [
+            if (count > 0) l10n.markersRenamed(count),
+            if (kept.isNotEmpty) l10n.markersKept(kept.join(', ')),
+          ].join('\n'),
+        ),
+        action: count == 0
+            ? null
+            : SnackBarAction(
+                label: l10n.undo,
+                onPressed: () {
+                  // Not over anything edited or opened since.
+                  if (!mounted || _lyricsState.rawText != after) return;
+                  _lyricsState.loadLrcText(before);
+                  setState(() {});
+                },
+              ),
+      ),
+    );
+  }
+
   Future<void> _openLrc() async {
     FilePickerResult? result = await FilePicker.pickFiles(
       type: (Platform.isIOS || Platform.isMacOS || Platform.isAndroid)
@@ -1205,13 +1245,7 @@ class _MainScreenState extends State<MainScreen> {
           mediaFilePath: _mediaFilePath,
           document: _lyricsState.document,
           avatarLibrary: _avatarLibrary,
-          onSingersRenamed: (renames, markers) {
-            if (!mounted || !_lyricsState.renameMarkers(renames, markers)) {
-              return;
-            }
-            // The page holds on to the lyrics it was given.
-            setState(() {});
-          },
+          onSingersRenamed: _renameMarkersInLyrics,
           fontLibrary: _fontLibrary,
           colorPresetLibrary: _colorPresetLibrary,
           pageState: _assExportPageState,

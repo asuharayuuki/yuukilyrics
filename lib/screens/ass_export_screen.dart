@@ -2606,7 +2606,13 @@ class _AssExportScreenState extends State<AssExportScreen> {
                 canRequestFocus: false,
                 skipTraversal: true,
                 onFocusChange: (hasFocus) {
-                  if (!hasFocus && mounted) _commitSingerNames();
+                  // On desktop, switching to another window also takes the
+                  // focus, and gives it back later. The name may be half
+                  // typed then.
+                  final state = WidgetsBinding.instance.lifecycleState;
+                  final isActive =
+                      state == null || state == AppLifecycleState.resumed;
+                  if (!hasFocus && isActive && mounted) _commitSingerNames();
                 },
                 child: TextField(
                   controller: controller,
