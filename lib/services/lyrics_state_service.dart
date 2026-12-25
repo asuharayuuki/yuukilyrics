@@ -1259,6 +1259,9 @@ class LyricsStateService extends ChangeNotifier {
 
   /// Sets the reading of the selected text, turning it into ruby if needed.
   ///
+  /// This runs on every keystroke, so a reading is often empty for a moment
+  /// while it is replaced. The checks and the selection must survive that.
+  ///
   /// A singer marker at the start of the selection stays outside the ruby
   /// base: inside it, the exporter could no longer find the marker and would
   /// draw it as lyrics in the wrong color.
@@ -1282,7 +1285,14 @@ class LyricsStateService extends ChangeNotifier {
         if (node.type == 10) return;
         rubyNodes.add(node);
         if (ni + 1 < line.nodes.length && line.nodes[ni + 1] is LyricText) {
-          baseText = (line.nodes[ni + 1] as LyricText).text;
+          // The tag belongs to the one character after it. The text node may
+          // run on to the next tag.
+          final text = (line.nodes[ni + 1] as LyricText).text;
+          if (text.isNotEmpty) {
+            _selectionPath = [li, ni + 1, 0, ni, text.characters.first.length];
+            updateRubyText(newRubyText, markers: markers);
+            return;
+          }
           removeCount = 2;
         }
         rubyNodes.add(LyricText(newRubyText));
@@ -1371,17 +1381,40 @@ class LyricsStateService extends ChangeNotifier {
           rubyNodes: [...tags, ...tag10List],
           joinNext: rubyNode.joinNext,
         );
-      } else if (tagCount == 0) {
-        line.nodes[ni] = LyricText(rubyNode.baseText);
-      } else if (tagCount == 1) {
-        final replacementNodes = <LyricNode>[];
-        for (final rn in tags) {
-          replacementNodes.add(LyricTimeTag(type: 1, time: rn.time));
-        }
-        replacementNodes.add(LyricText(rubyNode.baseText));
-        line.nodes.replaceRange(ni, ni + 1, replacementNodes);
+      } else if (tagCount == 0 ||
+          // A third tag in a row would be read back as text.
+          (tagCount == 1 &&
+              !(ni >= 2 &&
+                  line.nodes[ni - 1] is LyricTimeTag &&
+                  line.nodes[ni - 2] is LyricTimeTag))) {
+        line.nodes.replaceRange(ni, ni + 1, [
+          ...tags,
+          LyricText(rubyNode.baseText),
+          ...tag10List,
+        ]);
+        final textIndex = ni + tagCount;
+        final previous = textIndex == 0 ? null : line.nodes[textIndex - 1];
+        final length = rubyNode.baseText.length;
+        _selectionPath = switch (previous) {
+          LyricTimeTag(type: != 10) => [
+            li,
+            textIndex,
+            0,
+            textIndex - 1,
+            length,
+          ],
+          // Neighboring texts become one node.
+          LyricText(:final text) => [
+            li,
+            textIndex - 1,
+            text.length,
+            -1,
+            length,
+          ],
+          _ => [li, textIndex, 0, -1, length],
+        };
       } else {
-        // Empty ruby with multiple tags doesn't really make sense, but keep tags
+        // The times of later checks can only be kept in a ruby.
         line.nodes[ni] = LyricRuby(
           baseText: rubyNode.baseText,
           rubyNodes: tags + tag10List,
