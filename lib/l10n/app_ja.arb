@@ -13,8 +13,6 @@
   "preview": "プレビュー",
   "export": "出力",
   "automatic": "自動",
-  "automaticPixels": "自動（{value} px）",
-  "@automaticPixels": {"placeholders": {"value": {}}},
   "mediaOpenFailed": "メディアファイルを開けませんでした：{error}",
   "@mediaOpenFailed": {"placeholders": {"error": {}}},
   "waveformAnalysisFailed": "波形の解析に失敗しました：{error}",
@@ -132,8 +130,6 @@
   "splitCharacter": "文字を分割",
   "toggleKeyUpCheck": "キーアップチェックを追加／削除",
   "autoRubyAndChecks": "自動ルビ・チェック付加",
-  "seekBackOnePointFiveSeconds": "1.5 秒戻る",
-  "seekForwardOneSecond": "1 秒進む",
   "taggingOffset": "タイムタグ入力オフセット",
   "confirmBulkAdjustment": "一括調整を確定",
   "bulkAdjustTimeTags": "タイムタグ一括調整",
@@ -171,8 +167,6 @@
   "horizontalMargin": "左右余白",
   "interludeCountdown": "間奏カウントダウン",
   "showLinePrefix": "行頭文字を表示",
-  "font": "フォント",
-  "resetBuiltInFont": "内蔵フォントに戻す",
   "chooseFont": "フォントを選択",
   "importFont": "フォントを追加",
   "manageFonts": "フォントを管理",
@@ -190,10 +184,7 @@
   "noImportedFonts": "追加済みのフォントはありません",
   "fontFileSummary": "{fileName} ・ {count} フェイス ・ {size}",
   "@fontFileSummary": {"placeholders": {"fileName": {}, "count": {}, "size": {}}},
-  "fontWithFaceCount": "{fileName} ・ {count} フェイス",
-  "@fontWithFaceCount": {"placeholders": {"fileName": {}, "count": {}}},
   "fontFace": "フェイス",
-  "builtInFont": "内蔵フォント",
   "subtitleLayout": "字幕配置",
   "alternatingTwoLines": "2 行交互表示（左上／右下）",
   "paragraphsByBlankLine": "空行ごとに段落分け",
@@ -222,8 +213,6 @@
   "exportHardsubVideo": "字幕付き動画を出力",
   "exportHardsubVideoDescription": "字幕を動画に焼き付けて保存します",
   "exportHardsubVideoUnavailable": "動画を読み込んだ場合のみ利用できます",
-  "fontParseFailed": "フォントの解析に失敗しました：{error}",
-  "@fontParseFailed": {"placeholders": {"error": {}}},
   "fontFaceLoadFailed": "フォントフェイスの読み込みに失敗しました：{error}",
   "@fontFaceLoadFailed": {"placeholders": {"error": {}}},
   "linePrefix": "行頭文字",
@@ -244,7 +233,6 @@
   "@singerColorImportCompleted": {"placeholders": {"updated": {}, "added": {}, "skipped": {}}},
   "singerColorImportCompletedWithDuplicates": "インポート完了：更新 {updated} 件、追加 {added} 件、スキップ {skipped} 行、テキスト内の同名データ {duplicates} 行を後の内容で上書き",
   "@singerColorImportCompletedWithDuplicates": {"placeholders": {"updated": {}, "added": {}, "skipped": {}, "duplicates": {}}},
-  "singerColorImportHelp": "1行に歌手名と6色を記述し、Tab（推奨）または | で区切ります。\n単色は #RRGGBB、グラデーションは #上側の色/#下側の色 で指定します。見出し行は省略できます。",
   "singerColorExample": "歌手名\t歌唱済み文字色\t歌唱済み縁取り色\t歌唱済み飾り色\t未歌唱文字色\t未歌唱縁取り色\t未歌唱飾り色\nラケナリア\t#0572A4/#052951\t#FFFFFF\t#E1E196\t#DCF0FC\t#43464A\t#E19696",
   "singerColorImportSplitError": "{line} 行目：Tab または | で7列に区切ってください",
   "@singerColorImportSplitError": {"placeholders": {"line": {}}},
@@ -283,8 +271,6 @@
   "lyricsIconGap": "歌詞とアイコンの間隔",
   "solidColor": "単色",
   "gradient": "グラデーション",
-  "gradientTop": "上（0%）",
-  "gradientBottom": "下（100%）",
   "hexColorCode": "16 進カラーコード",
   "preset": "プリセット"
   ,"noPreset": "プリセットなし"
@@ -295,7 +281,6 @@
   ,"purple": "紫"
   ,"bluePurple": "青紫混"
   ,"kusou": "空爽"
-  ,"fontFacesNotFound": "フォントフェイスが見つかりません。"
   ,"enableHapticFeedback": "振動フィードバックを有効にする"
   ,"disableHapticFeedback": "振動フィードバックを無効にする"
   ,"saveColorPreset": "現在の配色を保存"
@@ -307,8 +292,6 @@
   ,"importSavedColorPresetsDescription": "テキストから保存済み配色を追加・更新します"
   ,"noSavedColorPresetLibrary": "保存済みの配色はありません"
   ,"addToCurrentSingerColors": "追加"
-  ,"moreActions": "その他の操作"
-  ,"renameColorPreset": "配色名を変更"
   ,"deleteColorPreset": "保存済み配色を削除"
   ,"deleteColorPresetQuestion": "保存済み配色「{name}」を削除しますか？現在の ASS 設定に追加済みの歌手配色は削除されません。"
   ,"@deleteColorPresetQuestion": {"placeholders": {"name": {}}}

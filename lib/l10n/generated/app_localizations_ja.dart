@@ -48,11 +48,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get automatic => '自動';
 
   @override
-  String automaticPixels(Object value) {
-    return '自動（$value px）';
-  }
-
-  @override
   String mediaOpenFailed(Object error) {
     return 'メディアファイルを開けませんでした：$error';
   }
@@ -352,12 +347,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoRubyAndChecks => '自動ルビ・チェック付加';
 
   @override
-  String get seekBackOnePointFiveSeconds => '1.5 秒戻る';
-
-  @override
-  String get seekForwardOneSecond => '1 秒進む';
-
-  @override
   String get taggingOffset => 'タイムタグ入力オフセット';
 
   @override
@@ -469,12 +458,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get showLinePrefix => '行頭文字を表示';
 
   @override
-  String get font => 'フォント';
-
-  @override
-  String get resetBuiltInFont => '内蔵フォントに戻す';
-
-  @override
   String get chooseFont => 'フォントを選択';
 
   @override
@@ -522,15 +505,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String fontWithFaceCount(Object fileName, Object count) {
-    return '$fileName ・ $count フェイス';
-  }
-
-  @override
   String get fontFace => 'フェイス';
-
-  @override
-  String get builtInFont => '内蔵フォント';
 
   @override
   String get subtitleLayout => '字幕配置';
@@ -613,11 +588,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exportHardsubVideoUnavailable => '動画を読み込んだ場合のみ利用できます';
 
   @override
-  String fontParseFailed(Object error) {
-    return 'フォントの解析に失敗しました：$error';
-  }
-
-  @override
   String fontFaceLoadFailed(Object error) {
     return 'フォントフェイスの読み込みに失敗しました：$error';
   }
@@ -679,10 +649,6 @@ class AppLocalizationsJa extends AppLocalizations {
   ) {
     return 'インポート完了：更新 $updated 件、追加 $added 件、スキップ $skipped 行、テキスト内の同名データ $duplicates 行を後の内容で上書き';
   }
-
-  @override
-  String get singerColorImportHelp =>
-      '1行に歌手名と6色を記述し、Tab（推奨）または | で区切ります。\n単色は #RRGGBB、グラデーションは #上側の色/#下側の色 で指定します。見出し行は省略できます。';
 
   @override
   String get singerColorExample =>
@@ -804,12 +770,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gradient => 'グラデーション';
 
   @override
-  String get gradientTop => '上（0%）';
-
-  @override
-  String get gradientBottom => '下（100%）';
-
-  @override
   String get hexColorCode => '16 進カラーコード';
 
   @override
@@ -838,9 +798,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get kusou => '空爽';
-
-  @override
-  String get fontFacesNotFound => 'フォントフェイスが見つかりません。';
 
   @override
   String get enableHapticFeedback => '振動フィードバックを有効にする';
@@ -873,12 +830,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get addToCurrentSingerColors => '追加';
-
-  @override
-  String get moreActions => 'その他の操作';
-
-  @override
-  String get renameColorPreset => '配色名を変更';
 
   @override
   String get deleteColorPreset => '保存済み配色を削除';

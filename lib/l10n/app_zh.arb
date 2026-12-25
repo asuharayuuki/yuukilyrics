@@ -13,7 +13,6 @@
   "preview": "预览",
   "export": "导出",
   "automatic": "自动",
-  "automaticPixels": "自动（{value} px）",
   "mediaOpenFailed": "媒体文件打开失败：{error}",
   "@mediaOpenFailed": {"placeholders": {"error": {}}},
   "waveformAnalysisFailed": "波形分析失败：{error}",
@@ -107,8 +106,6 @@
   "splitCharacter": "拆分字符",
   "toggleKeyUpCheck": "添加/删除抬键检查点",
   "autoRubyAndChecks": "自动添加注音与检查点",
-  "seekBackOnePointFiveSeconds": "后退 1.5 秒",
-  "seekForwardOneSecond": "前进 1 秒",
   "taggingOffset": "时间标签输入偏移",
   "confirmBulkAdjustment": "确认批量调整",
   "bulkAdjustTimeTags": "批量调整时间标签",
@@ -142,8 +139,6 @@
   "horizontalMargin": "左右余白",
   "interludeCountdown": "间奏倒计时",
   "showLinePrefix": "显示行首字符",
-  "font": "字体",
-  "resetBuiltInFont": "恢复内置字体",
   "chooseFont": "选择字体",
   "importFont": "添加字体",
   "manageFonts": "管理字体",
@@ -157,9 +152,7 @@
   "invalidFontFiles": "存在 {count} 个无法读取的字体文件。请检查文件后刷新。",
   "noImportedFonts": "尚未添加字体",
   "fontFileSummary": "{fileName} · {count} 个字体样式 · {size}",
-  "fontWithFaceCount": "{fileName} · {count} 个字体样式",
   "fontFace": "字体样式",
-  "builtInFont": "内置字体",
   "subtitleLayout": "字幕布局",
   "alternatingTwoLines": "两行交替显示（左上/右下）",
   "paragraphsByBlankLine": "按空行分段",
@@ -184,7 +177,6 @@
   "exportHardsubVideo": "导出带字幕视频",
   "exportHardsubVideoDescription": "将字幕烧录到视频并保存",
   "exportHardsubVideoUnavailable": "仅在载入视频后可用",
-  "fontParseFailed": "字体解析失败：{error}",
   "fontFaceLoadFailed": "字体样式载入失败：{error}",
   "linePrefix": "行首字符",
   "editColors": "编辑配色",
@@ -202,7 +194,6 @@
   "@n3ColorImportFailed": {"placeholders": {"error": {}}},
   "singerColorImportCompleted": "导入完成：更新 {updated} 项，新增 {added} 项，跳过 {skipped} 行",
   "singerColorImportCompletedWithDuplicates": "导入完成：更新 {updated} 项，新增 {added} 项，跳过 {skipped} 行；文本内 {duplicates} 行同名数据已由后面的内容覆盖",
-  "singerColorImportHelp": "每行填写歌手名和 6 种颜色，并使用 Tab（推荐）或 | 分隔。\n纯色使用 #RRGGBB，渐变使用 #上方颜色/#下方颜色。标题行可以省略。",
   "singerColorExample": "歌手名称\t已演唱文字颜色\t已演唱描边颜色\t已演唱装饰颜色\t未演唱文字颜色\t未演唱描边颜色\t未演唱装饰颜色\nラケナリア\t#0572A4/#052951\t#FFFFFF\t#E1E196\t#DCF0FC\t#43464A\t#E19696",
   "singerColorImportSplitError": "第 {line} 行：请使用 Tab 或 | 分隔为 7 列",
   "singerColorImportColumnCountError": "第 {line} 行：需要 7 列，实际为 {count} 列",
@@ -236,8 +227,6 @@
   "lyricsIconGap": "歌词与图标间距",
   "solidColor": "纯色",
   "gradient": "渐变",
-  "gradientTop": "上方（0%）",
-  "gradientBottom": "下方（100%）",
   "hexColorCode": "十六进制颜色代码",
   "preset": "预设"
   ,"noPreset": "无预设"
@@ -248,7 +237,6 @@
   ,"purple": "紫色"
   ,"bluePurple": "蓝紫混合"
   ,"kusou": "空爽"
-  ,"fontFacesNotFound": "未找到字体样式。"
   ,"enableHapticFeedback": "开启震动反馈"
   ,"disableHapticFeedback": "关闭震动反馈"
   ,"saveColorPreset": "保存当前配色"
@@ -260,8 +248,6 @@
   ,"importSavedColorPresetsDescription": "从文本添加或更新已保存配色"
   ,"noSavedColorPresetLibrary": "尚未保存配色"
   ,"addToCurrentSingerColors": "添加"
-  ,"moreActions": "更多操作"
-  ,"renameColorPreset": "重命名配色"
   ,"deleteColorPreset": "删除已保存配色"
   ,"deleteColorPresetQuestion": "确定删除已保存配色“{name}”吗？当前 ASS 设置中已添加的歌手配色不会被删除。"
   ,"@deleteColorPresetQuestion": {"placeholders": {"name": {}}}

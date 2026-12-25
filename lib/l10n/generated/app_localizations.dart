@@ -176,12 +176,6 @@ abstract class AppLocalizations {
   /// **'自動'**
   String get automatic;
 
-  /// No description provided for @automaticPixels.
-  ///
-  /// In ja, this message translates to:
-  /// **'自動（{value} px）'**
-  String automaticPixels(Object value);
-
   /// No description provided for @mediaOpenFailed.
   ///
   /// In ja, this message translates to:
@@ -692,18 +686,6 @@ abstract class AppLocalizations {
   /// **'自動ルビ・チェック付加'**
   String get autoRubyAndChecks;
 
-  /// No description provided for @seekBackOnePointFiveSeconds.
-  ///
-  /// In ja, this message translates to:
-  /// **'1.5 秒戻る'**
-  String get seekBackOnePointFiveSeconds;
-
-  /// No description provided for @seekForwardOneSecond.
-  ///
-  /// In ja, this message translates to:
-  /// **'1 秒進む'**
-  String get seekForwardOneSecond;
-
   /// No description provided for @taggingOffset.
   ///
   /// In ja, this message translates to:
@@ -906,18 +888,6 @@ abstract class AppLocalizations {
   /// **'行頭文字を表示'**
   String get showLinePrefix;
 
-  /// No description provided for @font.
-  ///
-  /// In ja, this message translates to:
-  /// **'フォント'**
-  String get font;
-
-  /// No description provided for @resetBuiltInFont.
-  ///
-  /// In ja, this message translates to:
-  /// **'内蔵フォントに戻す'**
-  String get resetBuiltInFont;
-
   /// No description provided for @chooseFont.
   ///
   /// In ja, this message translates to:
@@ -996,23 +966,11 @@ abstract class AppLocalizations {
   /// **'{fileName} ・ {count} フェイス ・ {size}'**
   String fontFileSummary(Object fileName, Object count, Object size);
 
-  /// No description provided for @fontWithFaceCount.
-  ///
-  /// In ja, this message translates to:
-  /// **'{fileName} ・ {count} フェイス'**
-  String fontWithFaceCount(Object fileName, Object count);
-
   /// No description provided for @fontFace.
   ///
   /// In ja, this message translates to:
   /// **'フェイス'**
   String get fontFace;
-
-  /// No description provided for @builtInFont.
-  ///
-  /// In ja, this message translates to:
-  /// **'内蔵フォント'**
-  String get builtInFont;
 
   /// No description provided for @subtitleLayout.
   ///
@@ -1158,12 +1116,6 @@ abstract class AppLocalizations {
   /// **'動画を読み込んだ場合のみ利用できます'**
   String get exportHardsubVideoUnavailable;
 
-  /// No description provided for @fontParseFailed.
-  ///
-  /// In ja, this message translates to:
-  /// **'フォントの解析に失敗しました：{error}'**
-  String fontParseFailed(Object error);
-
   /// No description provided for @fontFaceLoadFailed.
   ///
   /// In ja, this message translates to:
@@ -1256,12 +1208,6 @@ abstract class AppLocalizations {
     Object skipped,
     Object duplicates,
   );
-
-  /// No description provided for @singerColorImportHelp.
-  ///
-  /// In ja, this message translates to:
-  /// **'1行に歌手名と6色を記述し、Tab（推奨）または | で区切ります。\n単色は #RRGGBB、グラデーションは #上側の色/#下側の色 で指定します。見出し行は省略できます。'**
-  String get singerColorImportHelp;
 
   /// No description provided for @singerColorExample.
   ///
@@ -1470,18 +1416,6 @@ abstract class AppLocalizations {
   /// **'グラデーション'**
   String get gradient;
 
-  /// No description provided for @gradientTop.
-  ///
-  /// In ja, this message translates to:
-  /// **'上（0%）'**
-  String get gradientTop;
-
-  /// No description provided for @gradientBottom.
-  ///
-  /// In ja, this message translates to:
-  /// **'下（100%）'**
-  String get gradientBottom;
-
   /// No description provided for @hexColorCode.
   ///
   /// In ja, this message translates to:
@@ -1542,12 +1476,6 @@ abstract class AppLocalizations {
   /// **'空爽'**
   String get kusou;
 
-  /// No description provided for @fontFacesNotFound.
-  ///
-  /// In ja, this message translates to:
-  /// **'フォントフェイスが見つかりません。'**
-  String get fontFacesNotFound;
-
   /// No description provided for @enableHapticFeedback.
   ///
   /// In ja, this message translates to:
@@ -1607,18 +1535,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'追加'**
   String get addToCurrentSingerColors;
-
-  /// No description provided for @moreActions.
-  ///
-  /// In ja, this message translates to:
-  /// **'その他の操作'**
-  String get moreActions;
-
-  /// No description provided for @renameColorPreset.
-  ///
-  /// In ja, this message translates to:
-  /// **'配色名を変更'**
-  String get renameColorPreset;
 
   /// No description provided for @deleteColorPreset.
   ///

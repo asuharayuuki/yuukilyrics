@@ -48,11 +48,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get automatic => '自动';
 
   @override
-  String automaticPixels(Object value) {
-    return '自动（$value px）';
-  }
-
-  @override
   String mediaOpenFailed(Object error) {
     return '媒体文件打开失败：$error';
   }
@@ -352,12 +347,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoRubyAndChecks => '自动添加注音与检查点';
 
   @override
-  String get seekBackOnePointFiveSeconds => '后退 1.5 秒';
-
-  @override
-  String get seekForwardOneSecond => '前进 1 秒';
-
-  @override
   String get taggingOffset => '时间标签输入偏移';
 
   @override
@@ -469,12 +458,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get showLinePrefix => '显示行首字符';
 
   @override
-  String get font => '字体';
-
-  @override
-  String get resetBuiltInFont => '恢复内置字体';
-
-  @override
   String get chooseFont => '选择字体';
 
   @override
@@ -522,15 +505,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String fontWithFaceCount(Object fileName, Object count) {
-    return '$fileName · $count 个字体样式';
-  }
-
-  @override
   String get fontFace => '字体样式';
-
-  @override
-  String get builtInFont => '内置字体';
 
   @override
   String get subtitleLayout => '字幕布局';
@@ -613,11 +588,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportHardsubVideoUnavailable => '仅在载入视频后可用';
 
   @override
-  String fontParseFailed(Object error) {
-    return '字体解析失败：$error';
-  }
-
-  @override
   String fontFaceLoadFailed(Object error) {
     return '字体样式载入失败：$error';
   }
@@ -679,10 +649,6 @@ class AppLocalizationsZh extends AppLocalizations {
   ) {
     return '导入完成：更新 $updated 项，新增 $added 项，跳过 $skipped 行；文本内 $duplicates 行同名数据已由后面的内容覆盖';
   }
-
-  @override
-  String get singerColorImportHelp =>
-      '每行填写歌手名和 6 种颜色，并使用 Tab（推荐）或 | 分隔。\n纯色使用 #RRGGBB，渐变使用 #上方颜色/#下方颜色。标题行可以省略。';
 
   @override
   String get singerColorExample =>
@@ -804,12 +770,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gradient => '渐变';
 
   @override
-  String get gradientTop => '上方（0%）';
-
-  @override
-  String get gradientBottom => '下方（100%）';
-
-  @override
   String get hexColorCode => '十六进制颜色代码';
 
   @override
@@ -838,9 +798,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get kusou => '空爽';
-
-  @override
-  String get fontFacesNotFound => '未找到字体样式。';
 
   @override
   String get enableHapticFeedback => '开启震动反馈';
@@ -873,12 +830,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get addToCurrentSingerColors => '添加';
-
-  @override
-  String get moreActions => '更多操作';
-
-  @override
-  String get renameColorPreset => '重命名配色';
 
   @override
   String get deleteColorPreset => '删除已保存配色';
