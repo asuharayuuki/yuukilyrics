@@ -205,21 +205,55 @@ Duration _getLineStartTime(LyricLine line) {
   return Duration.zero;
 }
 
-Duration _getLineEndTime(LyricLine line, Duration defaultStart) {
-  Duration lastTime = defaultStart;
-  for (var node in line.nodes) {
+/// Letters, kana, kanji and digits, but not punctuation, spaces or symbols.
+final _sungCharacter = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
+/// When line [index] of [lines] ends: at its last time, or later when words
+/// follow that time, as in a line timed only at its start or one whose
+/// closing `[10]` has no time yet. Such a line would otherwise be wiped and
+/// removed at the very moment its last words begin.
+///
+/// Those words last until the next line starts, but not for longer than they
+/// plausibly take, so that they do not stretch over an interlude.
+Duration _getLineEndTime(
+  List<LyricLine> lines,
+  int index,
+  Duration defaultStart,
+) {
+  var lastTime = defaultStart;
+  var openCharacters = 0;
+  void visit(LyricNode node) {
     if (node is LyricTimeTag && node.time.isNotEmpty) {
       lastTime = _parseTime(node.time);
+      openCharacters = 0;
+    } else if (node is LyricText && node is! _SingerMarkerNode) {
+      openCharacters += _sungCharacter.allMatches(node.text).length;
     }
-    if (node is LyricRuby) {
-      for (var rNode in node.rubyNodes) {
-        if (rNode is LyricTimeTag && rNode.time.isNotEmpty) {
-          lastTime = _parseTime(rNode.time);
-        }
+  }
+
+  var isClosed = false;
+  for (final node in lines[index].nodes) {
+    final tags = node is LyricRuby ? node.rubyNodes : [node];
+    for (final tag in tags) {
+      visit(tag);
+      if (tag is LyricTimeTag && tag.time.isNotEmpty) {
+        isClosed = tag.type == 10;
       }
     }
   }
-  return lastTime;
+  if (isClosed || openCharacters == 0) return lastTime;
+
+  final estimate = Duration(
+    milliseconds: (openCharacters * 500).clamp(2000, 10000),
+  );
+  final latest = lastTime + estimate;
+  for (final line in lines.skip(index + 1)) {
+    if (!_hasTime(line)) continue;
+    final nextStart = _getLineStartTime(line);
+    // A line sung at the same time does not end this one.
+    if (nextStart > lastTime) return nextStart < latest ? nextStart : latest;
+  }
+  return latest;
 }
 
 double _getTextContentWidth(

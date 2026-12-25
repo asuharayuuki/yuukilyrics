@@ -12,7 +12,7 @@ List<AssBlock> _groupLinesIntoBlocks(
   List<AssLineData> currentBlock = [];
   final fs = settings.fontSize.toDouble();
 
-  for (var line in doc.lines) {
+  for (final (lineIndex, line) in doc.lines.indexed) {
     if (line.nodes.isEmpty || line.toLrcString().trim().isEmpty) {
       if (settings.pagingMode == AssPagingMode.emptyLineDelimited) {
         if (currentBlock.isNotEmpty) {
@@ -28,7 +28,7 @@ List<AssBlock> _groupLinesIntoBlocks(
     if (!_hasTime(line)) continue;
 
     final startTime = _getLineStartTime(line);
-    final endTime = _getLineEndTime(line, startTime);
+    final endTime = _getLineEndTime(doc.lines, lineIndex, startTime);
 
     double scale = settings.resolutionHeight / 1080.0;
     final double maxLineW = 1800 * scale;
@@ -82,22 +82,10 @@ List<AssBlock> _groupLinesIntoBlocks(
     for (var el in timeElements) {
       if (el is Duration) {
         if (currentChunk.isNotEmpty) {
-          int totalMs = (el - chunkTime).inMilliseconds;
-          if (totalMs < 0) totalMs = 0;
-          double totalW = 0;
-          for (var a in currentChunk) {
-            totalW += _timingWidth(a);
-          }
-
-          for (var a in currentChunk) {
-            int ms = 0;
-            if (totalW > 0) {
-              ms = (totalMs * (_timingWidth(a) / totalW)).round();
-            }
-            nodeStartTimes[a.originalNode] = chunkTime;
-            chunkTime += Duration(milliseconds: ms);
-            nodeEndTimes[a.originalNode] = chunkTime;
-          }
+          _shareTime(currentChunk, chunkTime, el, (atom, start, end) {
+            nodeStartTimes[atom.originalNode] = start;
+            nodeEndTimes[atom.originalNode] = end;
+          });
           currentChunk.clear();
         }
         chunkTime = el;
@@ -106,21 +94,10 @@ List<AssBlock> _groupLinesIntoBlocks(
       }
     }
     if (currentChunk.isNotEmpty) {
-      int totalMs = (endTime - chunkTime).inMilliseconds;
-      if (totalMs < 0) totalMs = 0;
-      double totalW = 0;
-      for (var a in currentChunk) {
-        totalW += _timingWidth(a);
-      }
-      for (var a in currentChunk) {
-        int ms = 0;
-        if (totalW > 0) {
-          ms = (totalMs * (_timingWidth(a) / totalW)).round();
-        }
-        nodeStartTimes[a.originalNode] = chunkTime;
-        chunkTime += Duration(milliseconds: ms);
-        nodeEndTimes[a.originalNode] = chunkTime;
-      }
+      _shareTime(currentChunk, chunkTime, endTime, (atom, start, end) {
+        nodeStartTimes[atom.originalNode] = start;
+        nodeEndTimes[atom.originalNode] = end;
+      });
     }
 
     List<List<LyricNode>> rows = [];
@@ -187,36 +164,24 @@ List<AssBlock> _groupLinesIntoBlocks(
       for (var el in elements) {
         if (el is Duration) {
           if (currentChunkAtoms.isNotEmpty) {
-            Duration endTagTime = el;
-            int totalMs = (endTagTime - currentTagTime).inMilliseconds;
-            if (totalMs < 0) totalMs = 0;
-
-            double chunkTotalW = 0;
-            for (var a in currentChunkAtoms) {
-              chunkTotalW += _timingWidth(a);
-            }
-
-            for (var a in currentChunkAtoms) {
-              int ms = 0;
-              if (chunkTotalW > 0) {
-                ms = (totalMs * (_timingWidth(a) / chunkTotalW)).round();
-              }
-              Duration start = currentTagTime;
-              currentTagTime += Duration(milliseconds: ms);
-
-              currentAccW += a.width;
+            _shareTime(currentChunkAtoms, currentTagTime, el, (
+              atom,
+              start,
+              end,
+            ) {
+              currentAccW += atom.width;
               atoms.add(
                 _Atom(
-                  a.originalNode,
-                  a.textChar,
-                  a.width,
+                  atom.originalNode,
+                  atom.textChar,
+                  atom.width,
                   start,
-                  currentTagTime,
-                  a.cost,
+                  end,
+                  atom.cost,
                   currentAccW,
                 ),
               );
-            }
+            });
             currentChunkAtoms.clear();
           }
           currentTagTime = el;
@@ -226,36 +191,24 @@ List<AssBlock> _groupLinesIntoBlocks(
       }
 
       if (currentChunkAtoms.isNotEmpty) {
-        Duration endTagTime = endTime;
-        int totalMs = (endTagTime - currentTagTime).inMilliseconds;
-        if (totalMs < 0) totalMs = 0;
-
-        double chunkTotalW = 0;
-        for (var a in currentChunkAtoms) {
-          chunkTotalW += _timingWidth(a);
-        }
-
-        for (var a in currentChunkAtoms) {
-          int ms = 0;
-          if (chunkTotalW > 0) {
-            ms = (totalMs * (_timingWidth(a) / chunkTotalW)).round();
-          }
-          Duration start = currentTagTime;
-          currentTagTime += Duration(milliseconds: ms);
-
-          currentAccW += a.width;
+        _shareTime(currentChunkAtoms, currentTagTime, endTime, (
+          atom,
+          start,
+          end,
+        ) {
+          currentAccW += atom.width;
           atoms.add(
             _Atom(
-              a.originalNode,
-              a.textChar,
-              a.width,
+              atom.originalNode,
+              atom.textChar,
+              atom.width,
               start,
-              currentTagTime,
-              a.cost,
+              end,
+              atom.cost,
               currentAccW,
             ),
           );
-        }
+        });
       }
 
       List<List<_Atom>> rowAtoms = [];
@@ -425,6 +378,66 @@ List<AssBlock> _groupLinesIntoBlocks(
   }
   if (currentBlock.isNotEmpty) blocks.add(AssBlock(currentBlock));
   return blocks;
+}
+
+/// Divides the time from [start] to [end], between two tags, among [atoms] by
+/// their width.
+///
+/// A ruby with several checks also has times of its own inside. It lasts at
+/// least until the last of them, and only what is sung after that takes part
+/// in the division. Otherwise untimed text after it, such as `、`, could make
+/// the ruby end before its last part begins.
+void _shareTime(
+  List<_Atom> atoms,
+  Duration start,
+  Duration end,
+  void Function(_Atom atom, Duration start, Duration end) assign,
+) {
+  var remainingWidth = 0.0;
+  for (final atom in atoms) {
+    remainingWidth += _timingWidth(atom);
+  }
+
+  var time = start;
+  for (final atom in atoms) {
+    final atomStart = time;
+    final atomWidth = _timingWidth(atom);
+    var width = atomWidth;
+    final inner = _lastInnerCheck(atom.originalNode);
+    if (inner != null && inner.time > time && inner.time <= end) {
+      time = inner.time;
+      width = atomWidth * inner.tailShare;
+    }
+    final sharedWidth = remainingWidth - atomWidth + width;
+    if (sharedWidth > 0 && end > time) {
+      time += Duration(
+        milliseconds: ((end - time).inMilliseconds * (width / sharedWidth))
+            .round(),
+      );
+    }
+    remainingWidth -= atomWidth;
+    assign(atom, atomStart, time);
+  }
+}
+
+/// The last time inside a ruby after its first check, and the share of the
+/// reading that is sung from then on.
+({Duration time, double tailShare})? _lastInnerCheck(LyricNode node) {
+  if (node is! LyricRuby) return null;
+  Duration? time;
+  var length = 0;
+  var tailLength = 0;
+  for (final (index, rubyNode) in node.rubyNodes.indexed) {
+    if (rubyNode is LyricTimeTag && rubyNode.time.isNotEmpty && index > 0) {
+      time = _parseTime(rubyNode.time);
+      tailLength = 0;
+    } else if (rubyNode is LyricText) {
+      length += rubyNode.text.characters.length;
+      tailLength += rubyNode.text.characters.length;
+    }
+  }
+  if (time == null) return null;
+  return (time: time, tailShare: length == 0 ? 0 : tailLength / length);
 }
 
 double _timingWidth(_Atom atom) =>

@@ -1,0 +1,92 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:yuukilyrics/models/lyric_ast.dart';
+import 'package:yuukilyrics/parser/lrc_parser.dart';
+import 'package:yuukilyrics/screens/ass_export_screen.dart';
+import 'package:yuukilyrics/services/ass_exporter.dart';
+import 'package:yuukilyrics/services/font_service.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  Future<List<String>> export(String lyrics) async {
+    final ass = await AssExporter.generateAss(
+      LyricDocument(
+        lines: [
+          for (final line in lyrics.split('\n')) LrcParser.parseLine(line),
+        ],
+      ),
+      AssExportSettings(
+        fontName: FontService.bundledFontFamily,
+        isBold: true,
+        singerColors: const [],
+        showSingerPrefixesInAss: false,
+        sungTextColor: const AssColorValue.solid(Color(0xFF012595)),
+        sungOutlineColor: const AssColorValue.solid(Color(0xFFFFFFFF)),
+        sungDecorationColor: const AssColorValue.solid(Color(0xFFE1E196)),
+        unsungTextColor: const AssColorValue.solid(Color(0xFFEBEBEB)),
+        unsungOutlineColor: const AssColorValue.solid(Color(0xFF000000)),
+        unsungDecorationColor: const AssColorValue.solid(Color(0xFFE1E196)),
+        fontSize: 85,
+        pagingMode: AssPagingMode.auto2Lines,
+        interludeThresholdSeconds: 100,
+        horizontalMargin: 50,
+        outlineWidth: 2,
+        blurLevel: 0,
+        resolutionHeight: 1080,
+      ),
+    );
+    return ass
+        .split('\n')
+        .map((line) => line.trimRight())
+        .where((line) => line.startsWith('Dialogue'))
+        .toList();
+  }
+
+  /// When the event of the character [text] disappears.
+  String endOf(List<String> events, String text) =>
+      events.firstWhere((line) => line.endsWith('}$text')).split(',')[2];
+
+  test('a line timed only at its start lasts until the next one', () async {
+    final events = await export('[00:10:00]あいうえおかきくけこ\n[00:14:00]さ');
+    expect(endOf(events, 'あ'), '0:00:14.20');
+    expect(endOf(events, 'さ'), '0:00:16.20');
+  });
+
+  test('an unclosed line does not stretch over an interlude', () async {
+    final events = await export('[00:10:00]あいうえおかきくけこ\n[01:00:00]さ');
+    expect(endOf(events, 'あ'), '0:00:15.20');
+  });
+
+  test('a last key-up without a time does not remove the line', () async {
+    final events = await export('[1|00:10:00]あ[1|00:11:00]い[10]');
+    expect(endOf(events, 'い'), '0:00:13.20');
+  });
+
+  test('a closed line keeps its end', () async {
+    final typed = await export('[1|00:10:00]あ[10|00:11:00]」\n[1|00:20:00]い');
+    expect(endOf(typed, 'あ'), '0:00:11.20');
+    final plain = await export('[00:10:00]か[00:11:00]、\n[00:20:00]い');
+    expect(endOf(plain, 'か'), '0:00:11.20');
+  });
+
+  test(
+    'untimed text after a ruby does not end it before its last check',
+    () async {
+      for (final prefix in ['', '[1|00:01:00]${'長い歌詞の行' * 6}']) {
+        final events = await export(
+          '$prefix{夢|[2|00:10:00]ゆ[00:10:90]め}、、、'
+          '[1|00:11:00]あ[10|00:12:00]',
+        );
+        for (final event in events) {
+          for (final match in RegExp(r'\\t\((\d+),(\d+),').allMatches(event)) {
+            final start = int.parse(match[1]!);
+            final end = int.parse(match[2]!);
+            // An instant step is written with its end 1 ms before its start.
+            expect(end, greaterThanOrEqualTo(start - 1), reason: event);
+          }
+        }
+      }
+    },
+  );
+}
