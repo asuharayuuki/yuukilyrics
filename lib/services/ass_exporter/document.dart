@@ -238,12 +238,14 @@ void _writeHeader(
   sb.writeln(
     'Style: Interlude,$fn,$assFs,$sungTextColor,&H00FFFFFF,$unsungOutlineColor,&H80000000,$boldFlag,0,0,0,100,100,$assInterludeSpacing,0,1,$baseOutW,0,5,0,0,0,1',
   );
+  // These two styles only hold drawings, but libass skips an event whose font
+  // it cannot find. On Android it knows no fonts but the ones for the lyrics.
   sb.writeln(
-    'Style: CountdownVector,Arial,1,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1',
+    'Style: CountdownVector,$fn,1,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1',
   );
   if (includeSingerAvatarStyle) {
     sb.writeln(
-      'Style: SingerAvatar,Arial,1,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1',
+      'Style: SingerAvatar,$fn,1,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1',
     );
   }
 
