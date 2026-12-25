@@ -1301,10 +1301,10 @@ class _AssExportScreenState extends State<AssExportScreen> {
   }
 
   Future<void> _addSavedColorPresetToCurrent(ColorPresetAsset preset) async {
-    final key = preset.name.trim().toLowerCase();
+    final key = preset.name.trim();
     final matchingIndexes = <int>[
       for (var index = 0; index < _singerColors.length; index++)
-        if (_singerColors[index].prefix.trim().toLowerCase() == key) index,
+        if (_singerColors[index].prefix.trim() == key) index,
     ];
     if (matchingIndexes.isNotEmpty) {
       final replace =
@@ -1521,18 +1521,18 @@ class _AssExportScreenState extends State<AssExportScreen> {
     if (result == null || !mounted) return;
 
     final existingNames = widget.colorPresetLibrary.presets
-        .map((preset) => preset.name.trim().toLowerCase())
+        .map((preset) => preset.name.trim())
         .toSet();
     var updatedCount = 0;
     var addedCount = 0;
     final presets = result.singers
         .map((singer) {
           final name = singer.prefix.trim();
-          if (existingNames.contains(name.toLowerCase())) {
+          if (existingNames.contains(name)) {
             updatedCount++;
           } else {
             addedCount++;
-            existingNames.add(name.toLowerCase());
+            existingNames.add(name);
           }
           return _colorPresetFromSinger(name, singer);
         })

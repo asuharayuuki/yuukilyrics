@@ -80,11 +80,20 @@ class _MainScreenState extends State<MainScreen> {
     _colorPresetLibrary = ColorPresetLibraryService();
     _avatarLibrary.refresh();
     _fontLibrary.refresh();
-    _colorPresetLibrary.load();
+    unawaited(_loadColorPresets());
     _loadTypographySettings();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_checkForUpdatesOnStartup());
     });
+  }
+
+  Future<void> _loadColorPresets() async {
+    try {
+      await _colorPresetLibrary.load();
+    } catch (error) {
+      // Opening the saved presets, or saving one, tries again and reports it.
+      debugPrint('Failed to load the color presets: $error');
+    }
   }
 
   Future<void> _loadTypographySettings() async {

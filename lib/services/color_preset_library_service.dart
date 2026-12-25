@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../models/color_preset_asset.dart';
 import 'atomic_file_writer.dart';
 import 'singer_names.dart';
+import 'text_file_decoder.dart';
 
 class ColorPresetLibraryService extends ChangeNotifier {
   static const markdownHeader = <String>[
@@ -22,6 +23,14 @@ class ColorPresetLibraryService extends ChangeNotifier {
   final List<ColorPresetAsset> _presets = [];
   final List<ColorPresetAsset> _activePresets = [];
   String? _filePath;
+
+  /// Lines of the file that hold no valid preset, such as a row with a
+  /// mistyped color. They are written back, so that they can be corrected.
+  final List<String> _unreadLines = [];
+
+  /// Whether [_presets] stands for what the file holds. Writing before that
+  /// would replace the presets in the file.
+  bool _isLoaded = false;
 
   List<ColorPresetAsset> get presets => List.unmodifiable(_presets);
   List<ColorPresetAsset> get activePresets => List.unmodifiable(_activePresets);
@@ -70,50 +79,38 @@ class ColorPresetLibraryService extends ChangeNotifier {
     return _filePath!;
   }
 
+  /// Reads the file, which the user may have edited by hand. When it cannot
+  /// be read this throws, and nothing is written over it.
   Future<void> load() async {
+    _isLoaded = false;
     final file = File(await getFilePath());
     if (!await file.exists()) {
       _presets.clear();
+      _unreadLines.clear();
+      _isLoaded = true;
       await _write();
       notifyListeners();
       return;
     }
 
-    final parsed = <String, ColorPresetAsset>{};
-    final lines = await file.readAsLines();
-    for (final rawLine in lines) {
-      final fields = _splitRow(rawLine);
-      if (fields == null || fields.length != 7) continue;
-      if (_isHeader(fields) || _isSeparator(fields)) continue;
-
-      final name = fields.first.trim();
-      if (validateName(name) != null) continue;
-      final colors = fields
-          .skip(1)
-          .map(ColorPresetValue.tryParse)
-          .toList(growable: false);
-      if (colors.any((color) => color == null)) continue;
-
-      parsed[_nameKey(name)] = ColorPresetAsset(
-        name: name,
-        sungTextColor: colors[0]!,
-        sungOutlineColor: colors[1]!,
-        sungDecorationColor: colors[2]!,
-        unsungTextColor: colors[3]!,
-        unsungOutlineColor: colors[4]!,
-        unsungDecorationColor: colors[5]!,
-      );
-    }
+    final parsed = _parseMarkdown(await _readText(file));
     _presets
       ..clear()
-      ..addAll(parsed.values);
+      ..addAll(parsed.presets);
+    _unreadLines
+      ..clear()
+      ..addAll(parsed.unreadLines);
+    _isLoaded = true;
     notifyListeners();
   }
 
+  Future<String> _readText(File file) async =>
+      TextFileDecoder.decode(await file.readAsBytes()).text;
+
   Future<String> readMarkdown() async {
     await load();
-    if (_presets.isEmpty) return '';
-    return File(await getFilePath()).readAsString();
+    if (_presets.isEmpty && _unreadLines.isEmpty) return '';
+    return _readText(File(await getFilePath()));
   }
 
   Future<String> exportMarkdown() async {
@@ -123,9 +120,9 @@ class ColorPresetLibraryService extends ChangeNotifier {
 
   Future<int> importMarkdown(String markdown) async {
     await load();
-    final parsed = _parseMarkdown(markdown.split(RegExp(r'\r?\n')));
-    await saveAll(parsed);
-    return parsed.length;
+    final parsed = _parseMarkdown(markdown);
+    await saveAll(parsed.presets);
+    return parsed.presets.length;
   }
 
   Future<ColorPresetAsset> save(ColorPresetAsset preset) async {
@@ -133,29 +130,20 @@ class ColorPresetLibraryService extends ChangeNotifier {
     final error = validateName(name);
     if (error != null) throw ArgumentError(error);
     final normalized = preset.renamed(name);
-    final index = _indexOfName(name);
-    if (index < 0) {
-      _presets.add(normalized);
-    } else {
-      _presets[index] = normalized;
-    }
+    await _ensureLoaded();
+    _put(normalized);
     await _write();
     notifyListeners();
     return normalized;
   }
 
   Future<void> saveAll(Iterable<ColorPresetAsset> presets) async {
+    await _ensureLoaded();
     for (final preset in presets) {
       final name = preset.name.trim();
       final error = validateName(name);
       if (error != null) throw ArgumentError(error);
-      final normalized = preset.renamed(name);
-      final index = _indexOfName(name);
-      if (index < 0) {
-        _presets.add(normalized);
-      } else {
-        _presets[index] = normalized;
-      }
+      _put(preset.renamed(name));
     }
     await _write();
     notifyListeners();
@@ -167,6 +155,7 @@ class ColorPresetLibraryService extends ChangeNotifier {
     final name = newName.trim();
     final error = validateName(name);
     if (error != null) throw ArgumentError(error);
+    await _ensureLoaded();
     final currentIndex = _indexOfName(preset.name);
     if (currentIndex < 0) throw StateError('Preset not found.');
     final duplicateIndex = _indexOfName(name);
@@ -178,7 +167,7 @@ class ColorPresetLibraryService extends ChangeNotifier {
     final plan = SingerNames.planRenames(before, after);
     for (var index = 0; index < _presets.length; index++) {
       if (plan.names[index] == before[index]) continue;
-      // Names are unique here regardless of case.
+      // Names are unique here.
       if (index != currentIndex && _indexOfName(plan.names[index]) >= 0) {
         continue;
       }
@@ -189,6 +178,7 @@ class ColorPresetLibraryService extends ChangeNotifier {
   }
 
   Future<void> delete(ColorPresetAsset preset) async {
+    await _ensureLoaded();
     _presets.removeWhere(
       (item) => _nameKey(item.name) == _nameKey(preset.name),
     );
@@ -210,11 +200,35 @@ class ColorPresetLibraryService extends ChangeNotifier {
     return _presets.indexWhere((preset) => _nameKey(preset.name) == key);
   }
 
-  String _nameKey(String name) => name.trim().toLowerCase();
+  // Line markers in the lyrics are case-sensitive, so `A` and `a` are two
+  // singers.
+  String _nameKey(String name) => name.trim();
+
+  Future<void> _ensureLoaded() async {
+    if (!_isLoaded) await load();
+  }
+
+  void _put(ColorPresetAsset preset) {
+    final index = _indexOfName(preset.name);
+    if (index < 0) {
+      _presets.add(preset);
+    } else {
+      _presets[index] = preset;
+    }
+    // The preset takes the place of a row that could not be read.
+    final key = _nameKey(preset.name);
+    _unreadLines.removeWhere((line) {
+      final fields = _splitRow(line);
+      return fields != null && _nameKey(fields.first) == key;
+    });
+  }
 
   Future<void> _write() async {
     final file = File(await getFilePath());
-    await AtomicFileWriter.writeString(file, _serialize(_presets));
+    await AtomicFileWriter.writeString(
+      file,
+      [_serialize(_presets), for (final line in _unreadLines) '$line\n'].join(),
+    );
   }
 
   List<String>? _splitRow(String source) {
@@ -243,20 +257,29 @@ class ColorPresetLibraryService extends ChangeNotifier {
     return buffer.toString();
   }
 
-  List<ColorPresetAsset> _parseMarkdown(Iterable<String> lines) {
+  ({List<ColorPresetAsset> presets, List<String> unreadLines}) _parseMarkdown(
+    String markdown,
+  ) {
     final parsed = <String, ColorPresetAsset>{};
-    for (final rawLine in lines) {
+    final unreadLines = <String>[];
+    for (final rawLine in markdown.split(RegExp(r'\r?\n'))) {
+      if (rawLine.trim().isEmpty) continue;
       final fields = _splitRow(rawLine);
-      if (fields == null || fields.length != 7) continue;
+      if (fields == null || fields.length != 7) {
+        unreadLines.add(rawLine);
+        continue;
+      }
       if (_isHeader(fields) || _isSeparator(fields)) continue;
 
       final name = fields.first.trim();
-      if (validateName(name) != null) continue;
       final colors = fields
           .skip(1)
           .map(ColorPresetValue.tryParse)
           .toList(growable: false);
-      if (colors.any((color) => color == null)) continue;
+      if (validateName(name) != null || colors.any((color) => color == null)) {
+        unreadLines.add(rawLine);
+        continue;
+      }
       parsed[_nameKey(name)] = ColorPresetAsset(
         name: name,
         sungTextColor: colors[0]!,
@@ -267,6 +290,9 @@ class ColorPresetLibraryService extends ChangeNotifier {
         unsungDecorationColor: colors[5]!,
       );
     }
-    return parsed.values.toList(growable: false);
+    return (
+      presets: parsed.values.toList(growable: false),
+      unreadLines: unreadLines,
+    );
   }
 }
