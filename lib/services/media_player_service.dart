@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'seek_position_filter.dart';
+
 class MediaPlayerService extends ChangeNotifier {
   final Player _player = Player();
 
@@ -15,8 +17,7 @@ class MediaPlayerService extends ChangeNotifier {
   Duration _basePosition = Duration.zero;
   Timer? _ticker;
   int _seekGeneration = 0;
-  Duration? _pendingNativeSeekPosition;
-  bool _latestSeekCommandCompleted = false;
+  final SeekPositionFilter _seekFilter = SeekPositionFilter();
   bool _holdPositionAfterPause = false;
   Future<void> _openTail = Future<void>.value();
 
@@ -81,20 +82,8 @@ class MediaPlayerService extends ChangeNotifier {
         // paused timeline once more after it has visually stopped.
         if (!_isPlaying && _holdPositionAfterPause) return;
 
-        final pendingSeekPosition = _pendingNativeSeekPosition;
-        if (pendingSeekPosition != null) {
-          final expectedPosition = _isPlaying ? position : pendingSeekPosition;
-          final distanceFromExpected = (pos - expectedPosition).inMilliseconds
-              .abs();
-
-          // Native position events do not identify which seek produced them.
-          // While dragging, reject events from older queued seeks until the
-          // latest command has completed and playback reaches its new target.
-          if (!_latestSeekCommandCompleted || distanceFromExpected > 250) {
-            return;
-          }
-          _pendingNativeSeekPosition = null;
-        }
+        final expected = _isPlaying ? position : _seekFilter.target ?? position;
+        if (!_seekFilter.accepts(pos, expected)) return;
 
         // Sync the base position and reset the stopwatch
         _basePosition = pos;
@@ -124,8 +113,7 @@ class MediaPlayerService extends ChangeNotifier {
       }
 
       _seekGeneration++;
-      _pendingNativeSeekPosition = null;
-      _latestSeekCommandCompleted = false;
+      _seekFilter.cancel();
       _holdPositionAfterPause = false;
       String uriPath = filePath;
       if (!filePath.startsWith('http') && !filePath.startsWith('file://')) {
@@ -162,8 +150,7 @@ class MediaPlayerService extends ChangeNotifier {
   Future<void> seek(Duration position) async {
     final seekGeneration = ++_seekGeneration;
     _holdPositionAfterPause = false;
-    _pendingNativeSeekPosition = position;
-    _latestSeekCommandCompleted = false;
+    _seekFilter.begin(position);
     _basePosition = position;
     _interpolationStopwatch.reset();
     notifyListeners();
@@ -172,8 +159,7 @@ class MediaPlayerService extends ChangeNotifier {
       await _player.seek(position);
     } catch (_) {
       if (seekGeneration == _seekGeneration) {
-        _pendingNativeSeekPosition = null;
-        _latestSeekCommandCompleted = false;
+        _seekFilter.cancel();
       }
       rethrow;
     }
@@ -182,7 +168,7 @@ class MediaPlayerService extends ChangeNotifier {
     // the final drag position, while the latest completion reasserts the exact
     // target before playback is resumed.
     if (seekGeneration != _seekGeneration) return;
-    _latestSeekCommandCompleted = true;
+    _seekFilter.complete();
     _basePosition = position;
     _interpolationStopwatch.reset();
     notifyListeners();
