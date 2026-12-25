@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:yuukilyrics/l10n/generated/app_localizations.dart';
 import 'package:yuukilyrics/parser/lrc_parser.dart';
 import 'package:yuukilyrics/screens/ass_export_screen.dart';
+import 'package:yuukilyrics/services/ass_exporter.dart';
 import 'package:yuukilyrics/services/color_preset_library_service.dart';
 import 'package:yuukilyrics/services/font_library_service.dart';
 import 'package:yuukilyrics/services/singer_avatar_library_service.dart';
@@ -121,6 +122,78 @@ void main() {
     });
   });
 
+  testWidgets('the named default colors bring their icon without a marker', (
+    tester,
+  ) async {
+    await tester.runAsync(() => addIcons(['A', 'B']));
+    final fonts = FontLibraryService();
+    final presets = ColorPresetLibraryService();
+    addTearDown(fonts.dispose);
+    addTearDown(presets.dispose);
+    AssExportSettings? exported;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ja'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: AssExportScreen(
+          onExport: (settings) async => exported = settings,
+          avatarLibrary: library,
+          fontLibrary: fonts,
+          colorPresetLibrary: presets,
+          pageState: AssExportPageState(),
+        ),
+      ),
+    );
+    Future<AssExportSettings> export() async {
+      exported = null;
+      for (final target in [
+        find.byIcon(Icons.download),
+        find.text('ASS 字幕を出力'),
+      ]) {
+        await tester.tap(target);
+        for (var i = 0; i < 10; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+      return exported!;
+    }
+
+    Future<Set<String>> icons(String lyrics, AssExportSettings settings) async {
+      final ass = await tester.runAsync(
+        () =>
+            AssExporter.generateAss(LrcParser.parseDocument(lyrics), settings),
+      );
+      return _iconPositions(ass!);
+    }
+
+    const line = '[1|00:05:00]あ[1]い[10|00:07:00]';
+    expect(await icons(line, await export()), isEmpty);
+
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.hintText == 'デフォルト配色',
+      ),
+      'A',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.text('表示する（1人中1人）'), findsOneWidget);
+    final settings = await export();
+    final withoutMarker = await icons(line, settings);
+    expect(withoutMarker, hasLength(1));
+    expect(await icons('A$line', settings), withoutMarker);
+  });
+
   testWidgets('the menu shows, changes and hides the icons', (tester) async {
     await tester.runAsync(() => addIcons(['A', '別のアイコン']));
     final fonts = FontLibraryService();
@@ -229,6 +302,14 @@ void main() {
     expect(directory.listSync(), hasLength(2));
   });
 }
+
+/// The icons of a subtitle line, as their positions.
+Set<String> _iconPositions(String ass) => {
+  for (final match in RegExp(
+    r',SingerAvatar,,.*?\\pos\(([^)]*)\)',
+  ).allMatches(ass))
+    match[1]!,
+};
 
 Future<void> _writeIcon(String path) async {
   final recorder = ui.PictureRecorder();

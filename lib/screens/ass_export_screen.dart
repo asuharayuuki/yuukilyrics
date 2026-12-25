@@ -2132,6 +2132,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
       fadeLyricLines: _pageState._fadeLyricLines,
       isBold: _isBold,
       singerColors: _singerColorsForMatching(),
+      defaultSingerName: _pageState._defaultColorName,
       showSingerPrefixesInAss: _showSingerPrefixesInAss,
       sungTextColor: _sungTextColor,
       sungOutlineColor: _sungOutlineColor,

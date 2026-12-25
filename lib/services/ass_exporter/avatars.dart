@@ -113,9 +113,11 @@ Future<Map<String, _AssAvatarDrawing>> _loadSingerAvatarDrawings(
   final targetSize = _resolveSingerAvatarSize(settings);
   // Keyed like the icon library, so an icon found there is found here.
   final referencedSingers = <String>{
-    for (final singer in settings.singerColors)
-      for (final part in SingerNames.parts(singer.prefix))
-        SingerNames.key(part),
+    for (final name in [
+      ?settings.defaultSingerName,
+      for (final singer in settings.singerColors) singer.prefix,
+    ])
+      for (final part in SingerNames.parts(name)) SingerNames.key(part),
   };
   for (final entry in settings.singerAvatarPaths.entries) {
     final key = SingerNames.key(entry.key);
@@ -148,193 +150,234 @@ Future<_AssAvatarDrawing?> _decodeAvatarDrawing(
     final sourceHeight = sourceImage.height;
     if (sourceWidth <= 0 || sourceHeight <= 0) return null;
 
-    // ASS cannot embed a bitmap. Keep one drawing cell per output pixel so
-    // small facial features survive conversion; a coarser pixel-art grid
-    // merges eyes, mouth, and hair lines at normal avatar sizes.
-    final sampleLongSide = min(
-      requestedSize.round(),
-      160,
-    ).clamp(24, 160).toInt();
-    final isWide = sourceWidth >= sourceHeight;
-    final sampleWidth = isWide
-        ? sampleLongSide
-        : max(1, (sampleLongSide * sourceWidth / sourceHeight).round());
-    final sampleHeight = isWide
-        ? max(1, (sampleLongSide * sourceHeight / sourceWidth).round())
-        : sampleLongSide;
-
-    // Use high-quality downsampling at the final 1:1 drawing density. Pure
-    // nearest-neighbour sampling preserves detail but makes diagonal hair
-    // lines and circular silhouettes look harsh; medium filtering smooths
-    // those contours without returning to the former low-resolution grid.
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    canvas.drawImageRect(
-      sourceImage,
-      Rect.fromLTWH(0, 0, sourceWidth.toDouble(), sourceHeight.toDouble()),
-      Rect.fromLTWH(0, 0, sampleWidth.toDouble(), sampleHeight.toDouble()),
-      Paint()..filterQuality = FilterQuality.medium,
-    );
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(sampleWidth, sampleHeight);
-    picture.dispose();
-    final rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-    if (rgba == null) {
-      image.dispose();
-      return null;
-    }
-
-    final colorWeights = <int, int>{};
-    for (var offset = 0; offset < rgba.lengthInBytes; offset += 4) {
-      final alpha = rgba.getUint8(offset + 3);
-      // Discard only effectively invisible pixels. Partially covered edge
-      // pixels are retained below as a few alpha levels so circular avatars
-      // remain smooth on both light and dark video backgrounds.
-      if (alpha < 16) continue;
-      final rgb =
-          (rgba.getUint8(offset) << 16) |
-          (rgba.getUint8(offset + 1) << 8) |
-          rgba.getUint8(offset + 2);
-      colorWeights.update(
-        rgb,
-        (weight) => weight + alpha,
-        ifAbsent: () => alpha,
-      );
-    }
-    // Preserve enough tones for facial features and fine line art. This is
-    // still bounded to keep the number of ASS dialogue layers manageable.
-    final palette = _buildAvatarPalette(colorWeights, maxColors: 128);
-    final backingPalette = _buildAvatarPalette(colorWeights, maxColors: 16);
-    final colorCache = <int, int>{};
-    final backingColorCache = <int, int>{};
-    final pathsByColor = <int, StringBuffer>{};
-    final backingPathsByColor = <int, StringBuffer>{};
-    final silhouette = StringBuffer();
-    for (var y = 0; y < image.height; y++) {
-      var x = 0;
-      while (x < image.width) {
-        final offset = (y * image.width + x) * 4;
-        final key = _adaptiveAvatarColorKey(
-          rgba.getUint8(offset),
-          rgba.getUint8(offset + 1),
-          rgba.getUint8(offset + 2),
-          rgba.getUint8(offset + 3),
-          palette,
-          colorCache,
-        );
-        var runEnd = x + 1;
-        while (runEnd < image.width) {
-          final nextOffset = (y * image.width + runEnd) * 4;
-          final nextKey = _adaptiveAvatarColorKey(
-            rgba.getUint8(nextOffset),
-            rgba.getUint8(nextOffset + 1),
-            rgba.getUint8(nextOffset + 2),
-            rgba.getUint8(nextOffset + 3),
-            palette,
-            colorCache,
-          );
-          if (nextKey != key) break;
-          runEnd++;
-        }
-        if (key != 0) {
-          final rectangle =
-              'm $x $y l $runEnd $y $runEnd ${y + 1} $x ${y + 1} ';
-          silhouette.write(rectangle);
-          final backingKey = _adaptiveAvatarColorKey(
-            rgba.getUint8(offset),
-            rgba.getUint8(offset + 1),
-            rgba.getUint8(offset + 2),
-            255,
-            backingPalette,
-            backingColorCache,
-          );
-          backingPathsByColor
-              .putIfAbsent(backingKey, StringBuffer.new)
-              .write(rectangle);
-          pathsByColor.putIfAbsent(key, StringBuffer.new).write(rectangle);
-        }
-        x = runEnd;
-      }
-    }
-
-    final layers = <_AssAvatarLayer>[];
-    for (final entry in pathsByColor.entries) {
-      final key = entry.key;
-      final opacity = (key >> 24) & 0xFF;
-      final red = (key >> 16) & 0xFF;
-      final green = (key >> 8) & 0xFF;
-      final blue = key & 0xFF;
-      layers.add(
-        _AssAvatarLayer(
-          color: Color.fromARGB(255, red, green, blue),
-          opacity: opacity,
-          drawing: entry.value.toString().trimRight(),
-        ),
-      );
-    }
-    layers.sort((a, b) => a.opacity.compareTo(b.opacity));
-    if (silhouette.isNotEmpty && colorWeights.isNotEmpty) {
-      // libass anti-aliases every independently coloured vector layer. At
-      // shared pixel boundaries that used to expose the video underneath,
-      // making an otherwise opaque avatar look grey and peppered with dark
-      // dots. Paint an opaque silhouette and a small local-colour backing
-      // palette first so only the avatar's outer edge can blend with the
-      // video while dark clothing, skin, and hair keep their own base tones.
-      var totalWeight = 0;
-      var weightedRed = 0;
-      var weightedGreen = 0;
-      var weightedBlue = 0;
-      for (final entry in colorWeights.entries) {
-        final weight = entry.value;
-        totalWeight += weight;
-        weightedRed += ((entry.key >> 16) & 0xFF) * weight;
-        weightedGreen += ((entry.key >> 8) & 0xFF) * weight;
-        weightedBlue += (entry.key & 0xFF) * weight;
-      }
-      final backingLayers = <_AssAvatarLayer>[
-        _AssAvatarLayer(
-          color: Color.fromARGB(
-            255,
-            (weightedRed / totalWeight).round(),
-            (weightedGreen / totalWeight).round(),
-            (weightedBlue / totalWeight).round(),
-          ),
-          opacity: 255,
-          drawing: silhouette.toString().trimRight(),
-        ),
-        for (final entry in backingPathsByColor.entries)
-          _AssAvatarLayer(
-            color: Color.fromARGB(
-              255,
-              (entry.key >> 16) & 0xFF,
-              (entry.key >> 8) & 0xFF,
-              entry.key & 0xFF,
-            ),
-            opacity: 255,
-            drawing: entry.value.toString().trimRight(),
-          ),
-      ];
-      layers.insertAll(0, backingLayers);
-    }
-
-    // Keep the ASS drawing scale integral. Fractional scaling would place
-    // cell boundaries between output pixels and make libass anti-alias them.
-    final drawingScale = max(
+    // ASS cannot embed a bitmap, so the icon is drawn as small colored cells.
+    // They are finer than the pixels of the subtitles, for a sharp icon in
+    // larger videos and on larger screens too.
+    final longSide = (requestedSize * _avatarCellsPerPixel).round().clamp(
       1,
-      (requestedSize / max(image.width, image.height)).round(),
-    ).toDouble();
-    final drawing = _AssAvatarDrawing(
-      width: image.width * drawingScale,
-      height: image.height * drawingScale,
-      drawingScale: drawingScale,
-      layers: layers,
+      _maxAvatarCells,
     );
-    image.dispose();
-    return drawing;
+    final sourceLongSide = max(sourceWidth, sourceHeight);
+    final columns = max(1, (longSide * sourceWidth / sourceLongSide).round());
+    final rows = max(1, (longSide * sourceHeight / sourceLongSide).round());
+    final cells = await _sampleAvatarCells(sourceImage, columns, rows);
+    if (cells == null) return null;
+
+    final drawingScale = requestedSize / longSide;
+    return _AssAvatarDrawing(
+      width: columns * drawingScale,
+      height: rows * drawingScale,
+      drawingScale: drawingScale,
+      layers: _avatarLayers(cells, columns, rows),
+    );
   } finally {
     sourceImage?.dispose();
     sourceCodec?.dispose();
   }
+}
+
+const _avatarCellsPerPixel = 2;
+const _maxAvatarCells = 200;
+
+/// Shrinks [source] to [columns] x [rows] cells of 0xAARRGGBB, or null if its
+/// pixels cannot be read.
+Future<Uint32List?> _sampleAvatarCells(
+  ui.Image source,
+  int columns,
+  int rows,
+) async {
+  // Drawing straight at the final size leaves fine lines ragged or blurred.
+  // Average a larger drawing instead.
+  const oversampling = 4;
+  final width = columns * oversampling;
+  final height = rows * oversampling;
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder).drawImageRect(
+    source,
+    Rect.fromLTWH(0, 0, source.width.toDouble(), source.height.toDouble()),
+    Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+    Paint()..filterQuality = FilterQuality.medium,
+  );
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(width, height);
+  picture.dispose();
+  final ByteData? data;
+  try {
+    data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  } finally {
+    image.dispose();
+  }
+  if (data == null) return null;
+
+  final pixels = data.buffer.asUint8List(data.offsetInBytes);
+  final cells = Uint32List(columns * rows);
+  for (var row = 0; row < rows; row++) {
+    for (var column = 0; column < columns; column++) {
+      var red = 0;
+      var green = 0;
+      var blue = 0;
+      var alpha = 0;
+      for (var y = 0; y < oversampling; y++) {
+        var offset =
+            ((row * oversampling + y) * width + column * oversampling) * 4;
+        for (var x = 0; x < oversampling; x++, offset += 4) {
+          red += pixels[offset];
+          green += pixels[offset + 1];
+          blue += pixels[offset + 2];
+          alpha += pixels[offset + 3];
+        }
+      }
+      if (alpha == 0) continue;
+      // The pixels are premultiplied: without dividing by the alpha, the
+      // smooth edge of an icon would turn into a dark line.
+      int channel(int sum) => min(255, (sum * 255 / alpha).round());
+      cells[row * columns + column] =
+          ((alpha / (oversampling * oversampling)).round() << 24) |
+          (channel(red) << 16) |
+          (channel(green) << 8) |
+          channel(blue);
+    }
+  }
+  return cells;
+}
+
+/// Turns [cells] into drawings, in the order they are painted.
+List<_AssAvatarLayer> _avatarLayers(Uint32List cells, int columns, int rows) {
+  // Enough tones for facial features and fine lines, while the number of
+  // dialogue lines stays manageable. Edges need fewer, but in several
+  // opacities.
+  const opacitySteps = 8;
+  final opaqueWeights = <int, int>{};
+  final edgeWeights = <int, int>{};
+  final keys = Uint32List(cells.length);
+  for (var index = 0; index < cells.length; index++) {
+    final rgb = cells[index] & 0xFFFFFF;
+    final step = ((cells[index] >> 24) * opacitySteps / 255).round();
+    if (step == 0) continue;
+    final weights = step == opacitySteps ? opaqueWeights : edgeWeights;
+    weights.update(rgb, (weight) => weight + step, ifAbsent: () => step);
+    keys[index] = ((step * 255 / opacitySteps).round() << 24) | rgb;
+  }
+  final opaquePalette = _buildAvatarPalette(opaqueWeights, maxColors: 128);
+  final edgePalette = _buildAvatarPalette(edgeWeights, maxColors: 16);
+  final opaqueCache = <int, int>{};
+  final edgeCache = <int, int>{};
+  final colors = <int>{};
+  for (var index = 0; index < keys.length; index++) {
+    final key = keys[index];
+    if (key == 0) continue;
+    final opacity = key >> 24;
+    final rgb = key & 0xFFFFFF;
+    final color = opacity == 255
+        ? _closestAvatarColor(rgb, opaquePalette, opaqueCache)
+        : _closestAvatarColor(rgb, edgePalette, edgeCache);
+    keys[index] = (opacity << 24) | color;
+    colors.add(keys[index]);
+  }
+
+  // Opaque colors first, from light to dark. The colors along a smooth line
+  // then lie on top of each other in turn; in any other order, some of them
+  // spill over the line and make it ragged.
+  final lightness = {
+    for (final key in colors)
+      key: _rgbToOklab((key >> 16) & 0xFF, (key >> 8) & 0xFF, key & 0xFF).$1,
+  };
+  final order = colors.toList()
+    ..sort((a, b) {
+      final byOpacity = (b >> 24).compareTo(a >> 24);
+      if (byOpacity != 0) return byOpacity;
+      final byLightness = lightness[b]!.compareTo(lightness[a]!);
+      return byLightness != 0 ? byLightness : a.compareTo(b);
+    });
+  final ranks = {for (final (rank, key) in order.indexed) key: rank};
+  final cellRanks = Int32List(keys.length);
+  for (var index = 0; index < keys.length; index++) {
+    cellRanks[index] = ranks[keys[index]] ?? -1;
+  }
+  final cellsByRank = List.generate(order.length, (_) => <int>[]);
+  for (var index = 0; index < keys.length; index++) {
+    if (cellRanks[index] >= 0) cellsByRank[cellRanks[index]].add(index);
+  }
+
+  final layers = <_AssAvatarLayer>[];
+  for (final (rank, key) in order.indexed) {
+    final opacity = key >> 24;
+    final covered = <int>{...cellsByRank[rank]};
+    if (opacity == 255) {
+      // Where two colors meet within a pixel, libass blends each with what is
+      // already there, and the video would shine through. Let every color
+      // reach under those painted after it.
+      for (final index in cellsByRank[rank]) {
+        final column = index % columns;
+        final row = index ~/ columns;
+        for (var y = max(0, row - 1); y <= min(rows - 1, row + 1); y++) {
+          for (
+            var x = max(0, column - 1);
+            x <= min(columns - 1, column + 1);
+            x++
+          ) {
+            final neighbor = y * columns + x;
+            if (cellRanks[neighbor] > rank && keys[neighbor] >> 24 == 255) {
+              covered.add(neighbor);
+            }
+          }
+        }
+      }
+    }
+    layers.add(
+      _AssAvatarLayer(
+        color: Color(0xFF000000 | key),
+        opacity: opacity,
+        drawing: _drawAvatarCells(covered, columns),
+      ),
+    );
+  }
+  return layers;
+}
+
+/// Draws [cells] with as few rectangles as rows and equal rows below allow.
+String _drawAvatarCells(Set<int> cells, int columns) {
+  final sorted = cells.toList()..sort();
+  final drawing = StringBuffer();
+  // Start and end column to the first row of a rectangle still growing.
+  var open = <(int, int), int>{};
+  var openRow = -1;
+
+  void close((int, int) span, int top, int bottom) {
+    final (left, right) = span;
+    if (drawing.isNotEmpty) drawing.write(' ');
+    drawing.write('m $left $top l $right $top $right $bottom $left $bottom');
+  }
+
+  var position = 0;
+  while (position < sorted.length) {
+    final row = sorted[position] ~/ columns;
+    final spans = <(int, int)>[];
+    while (position < sorted.length && sorted[position] ~/ columns == row) {
+      final start = sorted[position++];
+      var end = start + 1;
+      while (position < sorted.length &&
+          sorted[position] == end &&
+          end ~/ columns == row) {
+        end++;
+        position++;
+      }
+      spans.add((start - row * columns, end - row * columns));
+    }
+    final next = <(int, int), int>{};
+    for (final span in spans) {
+      next[span] = row == openRow + 1 ? open.remove(span) ?? row : row;
+    }
+    for (final MapEntry(key: span, value: top) in open.entries) {
+      close(span, top, openRow + 1);
+    }
+    open = next;
+    openRow = row;
+  }
+  for (final MapEntry(key: span, value: top) in open.entries) {
+    close(span, top, openRow + 1);
+  }
+  return drawing.toString();
 }
 
 List<_AvatarPaletteColor> _buildAvatarPalette(
@@ -434,41 +477,26 @@ _AvatarPaletteColor _representativeAvatarColor(_AvatarColorBox box) {
   return _paletteColorFromSample(closest);
 }
 
-int _adaptiveAvatarColorKey(
-  int red,
-  int green,
-  int blue,
-  int alpha,
+int _closestAvatarColor(
+  int rgb,
   List<_AvatarPaletteColor> palette,
-  Map<int, int> colorCache,
-) {
-  if (alpha < 16) return 0;
-  final sourceRgb = (red << 16) | (green << 8) | blue;
-  final targetRgb = colorCache.putIfAbsent(sourceRgb, () {
-    if (palette.isEmpty) return sourceRgb;
-    final source = _avatarColorSample(sourceRgb, 1);
-    var closest = palette.first;
-    var closestDistance = double.infinity;
-    for (final candidate in palette) {
-      final dl = source.lightness - candidate.lightness;
-      final da = source.greenRed - candidate.greenRed;
-      final db = source.blueYellow - candidate.blueYellow;
-      final distance = dl * dl + da * da + db * db;
-      if (distance < closestDistance) {
-        closest = candidate;
-        closestDistance = distance;
-      }
+  Map<int, int> cache,
+) => cache.putIfAbsent(rgb, () {
+  final source = _avatarColorSample(rgb, 1);
+  var closest = palette.first;
+  var closestDistance = double.infinity;
+  for (final candidate in palette) {
+    final dl = source.lightness - candidate.lightness;
+    final da = source.greenRed - candidate.greenRed;
+    final db = source.blueYellow - candidate.blueYellow;
+    final distance = dl * dl + da * da + db * db;
+    if (distance < closestDistance) {
+      closest = candidate;
+      closestDistance = distance;
     }
-    return closest.rgb;
-  });
-  // Keep the body opaque while retaining a small number of coverage levels
-  // for anti-aliased edges. Four levels are enough to smooth silhouettes
-  // without making the avatar itself look translucent.
-  final quantizedAlpha = alpha >= 224
-      ? 255
-      : ((alpha + 31) ~/ 64 * 64).clamp(64, 192);
-  return (quantizedAlpha << 24) | targetRgb;
-}
+  }
+  return closest.rgb;
+});
 
 _AvatarColorSample _avatarColorSample(int rgb, int weight) {
   final red = (rgb >> 16) & 0xFF;

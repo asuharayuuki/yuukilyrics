@@ -229,6 +229,7 @@ class _TypographySettingsDialogState extends State<_TypographySettingsDialog> {
       latinFont: base.latinFont,
       isBold: base.isBold,
       singerColors: base.singerColors,
+      defaultSingerName: base.defaultSingerName,
       showSingerPrefixesInAss: base.showSingerPrefixesInAss,
       sungTextColor: base.sungTextColor,
       sungOutlineColor: base.sungOutlineColor,

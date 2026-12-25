@@ -151,6 +151,10 @@ class AssExportSettings {
   final bool fadeLyricLines;
   final bool isBold;
   final List<SingerColorInfo> singerColors;
+
+  /// Who sings the lyrics that no singer marker precedes, or null if the
+  /// default colors have no name. Only decides the icon of those lyrics.
+  final String? defaultSingerName;
   final bool showSingerPrefixesInAss;
   final AssColorValue sungTextColor;
   final AssColorValue sungOutlineColor;
@@ -187,6 +191,7 @@ class AssExportSettings {
     this.fadeLyricLines = false,
     required this.isBold,
     required this.singerColors,
+    this.defaultSingerName,
     required this.showSingerPrefixesInAss,
     required this.sungTextColor,
     required this.sungOutlineColor,

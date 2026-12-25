@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -172,6 +173,7 @@ class AssExporter {
       fadeLyricLines: settings.fadeLyricLines,
       isBold: settings.isBold,
       singerColors: previewSingers,
+      defaultSingerName: settings.defaultSingerName,
       showSingerPrefixesInAss: false,
       sungTextColor: settings.sungTextColor,
       sungOutlineColor: settings.sungOutlineColor,
@@ -238,6 +240,7 @@ class AssExporter {
         for (final singer in rawSettings.singerColors)
           singer.copy()..prefix = singer.prefix.trim(),
       ],
+      defaultSingerName: rawSettings.defaultSingerName,
       showSingerPrefixesInAss: rawSettings.showSingerPrefixesInAss,
       sungTextColor: rawSettings.sungTextColor,
       sungOutlineColor: rawSettings.sungOutlineColor,

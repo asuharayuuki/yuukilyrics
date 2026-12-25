@@ -482,21 +482,20 @@ List<_InlineSingerMarkerPlacement> _inlineSingerMarkerPlacements({
   return result;
 }
 
+/// The icons of the singer at [singerIndex], or of the default singer when it
+/// is null: lyrics before the first marker have the default colors.
 List<_AssAvatarDrawing> _avatarsForSinger(
   AssExportSettings settings,
   int? singerIndex,
   Map<String, _AssAvatarDrawing> avatarDrawings,
 ) {
-  if (singerIndex == null ||
-      singerIndex < 0 ||
-      singerIndex >= settings.singerColors.length) {
-    return const [];
-  }
+  final name = singerIndex == null
+      ? settings.defaultSingerName
+      : settings.singerColors[singerIndex].prefix;
+  if (name == null) return const [];
   final result = <_AssAvatarDrawing>[];
   final seen = <String>{};
-  for (final part in SingerNames.parts(
-    settings.singerColors[singerIndex].prefix,
-  )) {
+  for (final part in SingerNames.parts(name)) {
     final key = SingerNames.key(part);
     if (!seen.add(key)) continue;
     final drawing = avatarDrawings[key];
@@ -517,6 +516,7 @@ void _writeSingerAvatars({
 }) {
   var currentX = left;
   for (final avatar in avatars) {
+    // Between two pixels the whole icon would be blurred.
     final scale = avatar.drawingScale * 100;
     for (final layer in avatar.layers) {
       final alpha = (255 - layer.opacity)
@@ -526,7 +526,7 @@ void _writeSingerAvatars({
           .padLeft(2, '0')
           .toUpperCase();
       final tags =
-          '$fade\\an7\\pos(${currentX.toStringAsFixed(1)},${top.toStringAsFixed(1)})'
+          '$fade\\an7\\pos(${currentX.round()},${top.round()})'
           '\\p1\\fscx${scale.toStringAsFixed(3)}\\fscy${scale.toStringAsFixed(3)}'
           '\\bord0\\shad0\\blur0\\1c${_colorToAss(layer.color)}\\1a&H$alpha&';
       sb.writeln(
