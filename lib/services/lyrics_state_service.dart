@@ -661,7 +661,12 @@ class LyricsStateService extends ChangeNotifier {
             }
             plainText.write(node.baseText);
           } else if (node is LyricTimeTag && node.type != 10) {
-            final count = _standaloneCheckCount(node);
+            final next = ni + 1 < line.nodes.length ? line.nodes[ni + 1] : null;
+            final checks = _standaloneCheckCount(node);
+            // Later checks are timed inside a ruby made of the character
+            // after the tag. Without one there is no place for their times,
+            // and the cursor must not stop at them.
+            final count = checks > 1 && next is! LyricText ? 1 : checks;
             for (var slotIdx = 0; slotIdx < count; slotIdx++) {
               _allSlots.add(
                 TaggingSlot(
@@ -1466,6 +1471,30 @@ class LyricsStateService extends ChangeNotifier {
     if (ni >= line.nodes.length) return;
 
     final node = line.nodes[ni];
+
+    if (node is LyricText) {
+      // One text node can hold several characters, so the tag goes after the
+      // selected ones, not after the node.
+      final offset = _selectionPath!.length > 2
+          ? _selectionPath![2].clamp(0, node.text.length)
+          : 0;
+      final wantedEnd = _selectedTextEnd(node.text, offset);
+      var end = 0;
+      for (final character in node.text.characters) {
+        end += character.length;
+        if (end >= wantedEnd) break;
+      }
+      if (end < node.text.length) {
+        line.nodes.replaceRange(ni, ni + 1, [
+          LyricText(node.text.substring(0, end)),
+          LyricTimeTag(type: 10, time: ''),
+          LyricText(node.text.substring(end)),
+        ]);
+        _syncRawText();
+        notifyListeners();
+        return;
+      }
+    }
 
     int endTagTargetIdx;
     if (node is LyricRuby) {

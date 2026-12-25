@@ -91,4 +91,45 @@ void main() {
       expect(service.activeCursor?.nodeIndex, 1);
     });
   });
+
+  test('tagging goes on after checks that cannot hold a time', () {
+    for (final (source, expected) in [
+      (
+        '[2]{夢|[2]ゆめ}[1]か',
+        '[2|00:00:77]{夢|[2|00:01:77]ゆ[00:02:77]め}[1|00:03:77]か',
+      ),
+      ('[2][10]\n[1]か', '[2|00:00:77][10]\n[1|00:01:77]か'),
+      ('[1]か[2]\n[1]き', '[1|00:00:77]か[2|00:01:77]\n[1|00:02:77]き'),
+    ]) {
+      final service = LyricsStateService()..loadLrcText(source);
+      addTearDown(service.dispose);
+      service.startTagging();
+      for (var second = 1; second <= 4; second++) {
+        service.recordTimestamp(Duration(seconds: second));
+      }
+      expect(service.rawText, expected);
+      expect(service.activeCursor, isNull);
+    }
+  });
+
+  test('a key-up check goes right after the selected character', () {
+    LyricsStateService toggled(String source, int node, int offset, int size) {
+      final service = LyricsStateService()..loadLrcText(source);
+      addTearDown(service.dispose);
+      service
+        ..setSelection(0, node, offset, null, size)
+        ..toggleEndTag();
+      return service;
+    }
+
+    final service = toggled('あいう', 0, 0, 1);
+    expect(service.rawText, 'あ[10]いう');
+    service.toggleEndTag();
+    expect(service.rawText, 'あいう');
+
+    expect(toggled('あいう', 0, 1, 1).rawText, 'あい[10]う');
+    expect(toggled('あいう', 0, 2, 1).rawText, 'あいう[10]');
+    expect(toggled('[1]Hello world', 1, 0, 5).rawText, '[1]Hello[10] world');
+    expect(toggled('𠮷野', 0, 0, 1).rawText, '𠮷[10]野');
+  });
 }
