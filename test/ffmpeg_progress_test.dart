@@ -149,4 +149,66 @@ void main() {
       '/tmp/夢 100%/a.ass',
     );
   });
+
+  test('the H.264 level fits the size and frame rate', () {
+    expect(FfmpegService.avcLevelFor(1280, 720, 30), '4.1');
+    expect(FfmpegService.avcLevelFor(1920, 1080, 30), '4.1');
+    expect(FfmpegService.avcLevelFor(1920, 1080, 60), '4.2');
+    expect(FfmpegService.avcLevelFor(3840, 2160, 30), '5.1');
+    expect(FfmpegService.avcLevelFor(3840, 2160, 60), '5.2');
+    expect(FfmpegService.qualityArgsFor('libx264'), isNot(contains('4.1')));
+    expect(
+      FfmpegService.qualityArgsFor('h264_mediacodec', avcLevel: '5.2'),
+      contains('5.2'),
+    );
+  });
+
+  test('parseFrameRate reads fractions', () {
+    expect(FfmpegService.parseFrameRate('30000/1001'), closeTo(29.97, 0.01));
+    expect(FfmpegService.parseFrameRate('60'), 60);
+    for (final source in [null, '', '0/0', 'N/A']) {
+      expect(FfmpegService.parseFrameRate(source), isNull);
+    }
+  });
+
+  group('encodeWithFallback', () {
+    Future<List<String>> encoders({
+      required bool isHardware,
+      required Object error,
+    }) async {
+      final used = <String>[];
+      try {
+        await FfmpegService.encodeWithFallback(
+          (encoder: 'first', isHardware: isHardware),
+          encode: (encoder) async {
+            used.add(encoder);
+            if (encoder == 'first') throw error;
+          },
+          detectSoftware: () async => 'libx264',
+        );
+      } catch (caught) {
+        expect(caught, same(error));
+        used.add('failed');
+      }
+      return used;
+    }
+
+    test('uses software after a hardware encoder failed', () async {
+      expect(await encoders(isHardware: true, error: Exception()), [
+        'first',
+        'libx264',
+      ]);
+    });
+
+    test('does not repeat a software or cancelled encode', () async {
+      expect(await encoders(isHardware: false, error: Exception()), [
+        'first',
+        'failed',
+      ]);
+      expect(await encoders(isHardware: true, error: CancelledException()), [
+        'first',
+        'failed',
+      ]);
+    });
+  });
 }

@@ -1,12 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit_config.dart';
 import 'package:ffmpeg_kit_flutter_new/ffprobe_kit.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+
+import 'wide_frame.dart';
 
 class CancelledException implements Exception {
   @override
@@ -401,17 +402,24 @@ class FfmpegService {
 
   /// Builds encoder-specific quality arguments.
   /// Hardware encoders use bitrate mode (CBR/VBR); software encoders use CRF.
-  List<String> _buildQualityArgs(String encoder) {
+  ///
+  /// [avcLevel] is for MediaCodec, which gets its level together with the
+  /// profile. The other encoders choose the level that fits the video.
+  @visibleForTesting
+  static List<String> qualityArgsFor(
+    String encoder, {
+    String avcLevel = '4.1',
+  }) {
     switch (encoder) {
       case 'h264_mediacodec':
         // Android MediaCodec: bitrate mode (CRF not supported)
         // 8Mbps for 1080p karaoke content (text + gradients need high bitrate)
-        return ['-b:v', '8M', '-profile:v', 'high', '-level', '4.1'];
+        return ['-b:v', '8M', '-profile:v', 'high', '-level', avcLevel];
 
       case 'h264_videotoolbox':
         // Apple VideoToolbox: supports bitrate and quality modes
         // ABR at 8Mbps, high profile for quality
-        return ['-b:v', '8M', '-profile:v', 'high', '-level:v', '4.1'];
+        return ['-b:v', '8M', '-profile:v', 'high'];
 
       case 'h264_nvenc':
         // NVIDIA: CQ mode (like CRF) with quality preset
@@ -434,16 +442,7 @@ class FfmpegService {
 
       case 'libx264':
         // Software x264: CRF mode, best quality per bitrate
-        return [
-          '-crf',
-          '20',
-          '-preset',
-          'medium',
-          '-profile:v',
-          'high',
-          '-level',
-          '4.1',
-        ];
+        return ['-crf', '20', '-preset', 'medium', '-profile:v', 'high'];
 
       case 'mpeg4':
         // MPEG-4 Part 2 fallback: needs high bitrate to compensate for poor efficiency
@@ -452,6 +451,65 @@ class FfmpegService {
       default:
         return ['-b:v', '8M'];
     }
+  }
+
+  /// Name, largest frame and most macroblocks per second of H.264 levels.
+  static const _avcLevels = [
+    ('4.1', 8192, 245760),
+    ('4.2', 8704, 522240),
+    ('5', 22080, 589824),
+    ('5.1', 36864, 983040),
+    ('5.2', 36864, 2073600),
+    ('6.0', 139264, 4177920),
+    ('6.1', 139264, 8355840),
+  ];
+
+  /// The lowest H.264 level from 4.1 on that allows such a video.
+  @visibleForTesting
+  static String avcLevelFor(int width, int height, double frameRate) {
+    final frame = ((width + 15) ~/ 16) * ((height + 15) ~/ 16);
+    for (final (name, maxFrame, maxRate) in _avcLevels) {
+      if (frame <= maxFrame && frame * frameRate <= maxRate) return name;
+    }
+    return '6.2';
+  }
+
+  Future<String> _avcLevelOf(String videoPath) async {
+    try {
+      final size = await getVideoResolution(videoPath);
+      if (size == null) return '4.1';
+      final output = WideFrame.exportSize(size.width, size.height);
+      return avcLevelFor(
+        output.width,
+        output.height,
+        await _frameRateOf(videoPath) ?? 30,
+      );
+    } catch (error) {
+      debugPrint('Could not determine the H.264 level: $error');
+      return '4.1';
+    }
+  }
+
+  /// Only for the platforms with FFprobeKit.
+  Future<double?> _frameRateOf(String videoPath) async {
+    final session = await FFprobeKit.getMediaInformation(videoPath);
+    for (final stream
+        in session.getMediaInformation()?.getStreams() ?? const []) {
+      if (stream.getType() != 'video') continue;
+      return parseFrameRate(stream.getAverageFrameRate());
+    }
+    return null;
+  }
+
+  /// Reads a rate such as `30000/1001`.
+  @visibleForTesting
+  static double? parseFrameRate(String? source) {
+    final parts = (source ?? '').split('/').map(double.tryParse).toList();
+    final numerator = parts.first;
+    final denominator = parts.length > 1 ? parts[1] : 1.0;
+    if (numerator == null || denominator == null) return null;
+    if (numerator <= 0 || denominator <= 0) return null;
+    return numerator / denominator;
   }
 
   @visibleForTesting
@@ -514,11 +572,11 @@ class FfmpegService {
     throwIfCancelled();
     final encoder = detected.encoder;
     debugPrint('Selected encoder: $encoder (hardware: ${detected.isHardware})');
-    if (onEncoderDetected != null) {
-      onEncoderDetected(
-        '$encoder (${detected.isHardware ? "Hardware" : "Software"})',
-      );
-    }
+    void report(({String encoder, bool isHardware}) used) =>
+        onEncoderDetected?.call(
+          '${used.encoder} (${used.isHardware ? "Hardware" : "Software"})',
+        );
+    report(detected);
 
     String finalAssPath = escapeFilterPath(assPath);
     String finalFontsDir = escapeFilterPath(fontSandboxDir);
@@ -526,9 +584,7 @@ class FfmpegService {
         '[0:v]$frameFilter,'
         'ass=f=$finalAssPath:fontsdir=$finalFontsDir,format=yuv420p[out]';
 
-    // Build the full argument list
-    final qualityArgs = _buildQualityArgs(encoder);
-    final args = [
+    List<String> argsFor(String encoder, String avcLevel) => [
       '-y',
       '-threads', '0', // Auto-select optimal thread count
       '-i', videoPath,
@@ -536,12 +592,62 @@ class FfmpegService {
       '-map', '[out]',
       '-map', '0:a?',
       '-c:v', encoder,
-      ...qualityArgs,
+      ...qualityArgsFor(encoder, avcLevel: avcLevel),
       ...audioArgs,
       '-movflags', '+faststart', // Enable streaming-compatible layout
       outputPath,
     ];
 
+    final avcLevel = encoder == 'h264_mediacodec'
+        ? await _avcLevelOf(videoPath)
+        : '4.1';
+    throwIfCancelled();
+    await encodeWithFallback(
+      detected,
+      encode: (encoder) => _encode(
+        argsFor(encoder, avcLevel),
+        fontSandboxDir: fontSandboxDir,
+        totalDuration: totalDuration,
+        onProgress: onProgress,
+      ),
+      detectSoftware: () async {
+        throwIfCancelled();
+        final software = await detectBestEncoder(preferHwAccel: false);
+        throwIfCancelled();
+        onProgress(0);
+        report(software);
+        return software.encoder;
+      },
+    );
+  }
+
+  /// Runs [encode] with the detected encoder. The check in
+  /// [detectBestEncoder] encodes one tiny frame, so a hardware encoder can
+  /// pass it and still refuse the real video, for example because of its
+  /// size. The video is then encoded once more by software.
+  @visibleForTesting
+  static Future<void> encodeWithFallback(
+    ({String encoder, bool isHardware}) detected, {
+    required Future<void> Function(String encoder) encode,
+    required Future<String> Function() detectSoftware,
+  }) async {
+    try {
+      await encode(detected.encoder);
+    } on CancelledException {
+      rethrow;
+    } catch (error) {
+      if (!detected.isHardware) rethrow;
+      debugPrint('${detected.encoder} failed, using software: $error');
+      await encode(await detectSoftware());
+    }
+  }
+
+  Future<void> _encode(
+    List<String> args, {
+    required String fontSandboxDir,
+    required double? totalDuration,
+    required Function(double) onProgress,
+  }) async {
     if (isWindows) {
       final ffmpeg = await windowsFfmpegPath;
 
@@ -551,7 +657,6 @@ class FfmpegService {
         environment: {
           'FONTCONFIG_PATH': fontSandboxDir,
           'GDFONTPATH': fontSandboxDir,
-          'FFREPORT': 'level=32', // prevent quiet stderr starvation
         },
       );
 
@@ -573,7 +678,7 @@ class FfmpegService {
 
       final exitCode = await _activeProcess!.exitCode;
       _activeProcess = null;
-      throwIfCancelled();
+      if (_cancelRequested) throw CancelledException();
       if (exitCode != 0) {
         throw Exception(
           'Windows での FFmpeg エンコードに失敗しました'

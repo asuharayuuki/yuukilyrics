@@ -671,47 +671,52 @@ class _MainScreenState extends State<MainScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.encodingVideo),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(l10n.burningSubtitles),
-            const SizedBox(height: 8),
-            ValueListenableBuilder<String>(
-              valueListenable: codecNotifier,
-              builder: (context, codec, child) {
-                return Text(
-                  l10n.encoderName(codec),
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
-                );
+      // Back would close only the dialog: the encode would go on, and closing
+      // "the dialog" at its end would then remove the page itself.
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: Text(l10n.encodingVideo),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l10n.burningSubtitles),
+              const SizedBox(height: 8),
+              ValueListenableBuilder<String>(
+                valueListenable: codecNotifier,
+                builder: (context, codec, child) {
+                  return Text(
+                    l10n.encoderName(codec),
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+              ValueListenableBuilder<double>(
+                valueListenable: progressNotifier,
+                builder: (context, value, child) {
+                  return Column(
+                    children: [
+                      LinearProgressIndicator(value: value),
+                      const SizedBox(height: 8),
+                      Text('${(value * 100).toStringAsFixed(1)}%'),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                isCancelled = true;
+                ffmpegService.cancelExport();
+                Navigator.of(ctx).pop();
               },
-            ),
-            const SizedBox(height: 16),
-            ValueListenableBuilder<double>(
-              valueListenable: progressNotifier,
-              builder: (context, value, child) {
-                return Column(
-                  children: [
-                    LinearProgressIndicator(value: value),
-                    const SizedBox(height: 8),
-                    Text('${(value * 100).toStringAsFixed(1)}%'),
-                  ],
-                );
-              },
+              child: Text(l10n.cancel),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              isCancelled = true;
-              ffmpegService.cancelExport();
-              Navigator.of(ctx).pop();
-            },
-            child: Text(l10n.cancel),
-          ),
-        ],
       ),
     );
 
