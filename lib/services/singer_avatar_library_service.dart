@@ -67,7 +67,8 @@ class SingerAvatarLibraryService extends ChangeNotifier {
         final extension = p.extension(entity.path).toLowerCase();
         if (!supportedExtensions.contains(extension)) continue;
         final singerName = p.basenameWithoutExtension(entity.path);
-        if (singerName.startsWith('.') || validateSingerName(singerName) != null) {
+        if (singerName.startsWith('.') ||
+            validateSingerName(singerName) != null) {
           continue;
         }
         final stat = await entity.stat();
@@ -206,7 +207,8 @@ class SingerAvatarLibraryService extends ChangeNotifier {
     );
     if (current.path == target) return;
     if (p.equals(current.path, target)) {
-      final temporary = '$target.__avatar_rename_${DateTime.now().microsecondsSinceEpoch}';
+      final temporary =
+          '$target.__avatar_rename_${DateTime.now().microsecondsSinceEpoch}';
       final staged = await File(current.path).rename(temporary);
       await staged.rename(target);
     } else {

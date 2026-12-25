@@ -23,13 +23,14 @@ class LrcSyntaxController extends TextEditingController {
     // Helper to add text with the current state's color
     void addText(String text) {
       if (text.isEmpty) return;
-      TextStyle? currentStyle = style; // Default text color for Standalone and Base Kanji
-      
+      TextStyle? currentStyle =
+          style; // Default text color for Standalone and Base Kanji
+
       if (inRubyBlock && pastPipe) {
         // Ruby phonetic text (Furigana)
         currentStyle = style?.copyWith(color: cs.primary);
       }
-      
+
       children.add(TextSpan(text: text, style: currentStyle));
     }
 
@@ -55,7 +56,7 @@ class LrcSyntaxController extends TextEditingController {
           inRubyBlock = false;
           pastPipe = false;
         }
-        
+
         children.add(TextSpan(text: matchStr, style: metadataStyle));
       }
 

@@ -16,11 +16,7 @@ class DualColorPreview extends StatelessWidget {
   final PreviewColorValue sung;
   final PreviewColorValue unsung;
 
-  const DualColorPreview({
-    super.key,
-    required this.sung,
-    required this.unsung,
-  });
+  const DualColorPreview({super.key, required this.sung, required this.unsung});
 
   @override
   Widget build(BuildContext context) {
