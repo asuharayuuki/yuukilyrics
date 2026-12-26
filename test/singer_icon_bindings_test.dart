@@ -121,6 +121,19 @@ void main() {
       expect(icons.iconOf('D', library)?.path, path('X'));
       expect(icons.iconOf('F', library), isNull);
     });
+
+    test('an icon that is not there yet is used once it is', () async {
+      await addIcons(['A']);
+      final icons = SingerIconBindings()..chooseByName('A', 'X');
+      expect(icons.missingIconOf('A', library), 'X');
+      expect(icons.iconOf('A', library)?.path, path('A'));
+
+      icons.renameSingers({'A': 'C'}, ['C'], library);
+      expect(icons.missingIconOf('C', library), 'X');
+      await addIcons(['X']);
+      expect(icons.missingIconOf('C', library), isNull);
+      expect(icons.iconOf('C', library)?.path, path('X'));
+    });
   });
 
   testWidgets('the named default colors bring their icon without a marker', (

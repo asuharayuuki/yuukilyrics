@@ -33,6 +33,7 @@ The interface is available in Japanese and Simplified Chinese.
 3. Record timestamps as the song plays. Use the text editor to edit the underlying timing tags and furigana directly.
 4. Open **ASS Export**, adjust fonts, layout, and singer colors, then preview the subtitles over the loaded media.
 5. Export timed lyrics as text or save the `.ass` file. When the loaded media is a video, you can also export a copy with subtitles burned in.
+6. To continue later or on another device, use **Export project** in the file menu. It saves the lyrics and all ASS export settings as one text file (`.yuuki`): the settings as YAML, then the lyrics as they are. Media, fonts, and singer icons are not included; the app tells you which of them are missing.
 
 ![Example of karaoke subtitles in an exported video](docs/screenshots/video-export-style.png)
 

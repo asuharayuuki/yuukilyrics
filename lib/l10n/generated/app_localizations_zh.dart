@@ -63,10 +63,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get dropMediaOrLyricsHere => '将媒体或歌词文件拖放到此处';
+  String get dropMediaOrLyricsHere => '将媒体、歌词或工程文件拖放到此处';
 
   @override
-  String get unsupportedDroppedFiles => '没有可导入的媒体或歌词文件。';
+  String get unsupportedDroppedFiles => '没有可导入的媒体、歌词或工程文件。';
 
   @override
   String get exportFile => '导出文件';
@@ -1057,7 +1057,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get singerIconsNeedSingers => '在配色中输入歌手名后，即可在此选择图标。';
 
   @override
-  String get singerIconsSessionOnly => '此处的更改在关闭应用前有效，不会更改图标文件名。';
+  String get singerIconsSessionOnly => '除非导出工程，此处的更改仅在关闭应用前有效，不会更改图标文件名。';
 
   @override
   String get undo => '撤销';
@@ -1070,5 +1070,92 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String markersKept(Object names) {
     return '歌词中的“$names”未更改，因为新名称已出现在歌词中，或包含不可用的字符。';
+  }
+
+  @override
+  String get importProject => '导入工程';
+
+  @override
+  String get importProjectDescription => '一并载入歌词和 ASS 导出设置';
+
+  @override
+  String get exportProject => '导出工程';
+
+  @override
+  String get exportProjectDescription => '将歌词和 ASS 导出设置保存为一个文本文件';
+
+  @override
+  String get chooseProjectSaveLocation => '选择工程保存位置';
+
+  @override
+  String projectShareSubject(Object fileName) {
+    return 'yuukilyrics 工程：$fileName';
+  }
+
+  @override
+  String get replaceWithProjectTitle => '要替换当前内容吗？';
+
+  @override
+  String get replaceWithProjectBody => '正在编辑的歌词和 ASS 导出设置将被工程的内容替换。';
+
+  @override
+  String get replaceAction => '替换';
+
+  @override
+  String get projectImported => '工程已导入。';
+
+  @override
+  String projectImportedWithMissing(Object names) {
+    return '工程已导入，但有素材未找到：$names';
+  }
+
+  @override
+  String projectExported(Object path) {
+    return '工程已导出：$path';
+  }
+
+  @override
+  String projectImportFailed(Object error) {
+    return '工程导入失败：$error';
+  }
+
+  @override
+  String projectExportFailed(Object error) {
+    return '工程导出失败：$error';
+  }
+
+  @override
+  String get notAProject => '这不是 yuukilyrics 的工程文件。';
+
+  @override
+  String get projectIsNewer => '该工程由更新版本的 yuukilyrics 创建，请更新应用。';
+
+  @override
+  String get projectIsDamaged => '无法将设置部分读取为 YAML。';
+
+  @override
+  String get projectMissingTitle => '有素材未找到';
+
+  @override
+  String get projectMissingBody => '工程文件已保存。但素材库中没有设置所指定的以下素材，因此正在使用默认设置代替。';
+
+  @override
+  String missingFontItem(Object name) {
+    return '字体：$name';
+  }
+
+  @override
+  String missingIconItem(Object name) {
+    return '歌手图标：$name';
+  }
+
+  @override
+  String fontMissing(Object font, Object fallback) {
+    return '未找到“$font”（替代：$fallback）';
+  }
+
+  @override
+  String singerIconsMissing(Object names) {
+    return '未找到图标：$names';
   }
 }

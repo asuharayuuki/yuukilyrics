@@ -7,6 +7,7 @@ import '../services/atomic_file_writer.dart';
 import '../services/ffmpeg_service.dart';
 import '../services/font_service.dart';
 import '../services/mobile_export_location.dart';
+import '../services/project_file.dart';
 import '../services/text_file_decoder.dart';
 import '../widgets/timeline_waveform.dart';
 import '../widgets/lyrics_editor.dart';
@@ -288,9 +289,21 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  Future<void> _importProject() async {
+    final anyFile = Platform.isIOS || Platform.isMacOS || Platform.isAndroid;
+    final result = await FilePicker.pickFiles(
+      type: anyFile ? FileType.any : FileType.custom,
+      allowedExtensions: anyFile ? null : [ProjectFile.extension, 'txt'],
+    );
+    final path = result?.files.single.path;
+    if (path != null) await _loadLyricsPath(path, mustBeProject: true);
+  }
+
+  /// Opens a lyrics file or a project, which is told by its contents.
   Future<void> _loadLyricsPath(
     String path, {
     Uint8List? securityScopedBookmark,
+    bool mustBeProject = false,
   }) async {
     var scopedAccessStarted = false;
     try {
@@ -302,6 +315,12 @@ class _MainScreenState extends State<MainScreen> {
       }
       final text = TextFileDecoder.decode(await File(path).readAsBytes()).text;
       if (!mounted) return;
+      if (mustBeProject ||
+          p.extension(path).toLowerCase() == '.${ProjectFile.extension}' ||
+          ProjectFile.isProject(text)) {
+        await _openProject(text);
+        return;
+      }
       _lyricsState.loadLrcText(text);
       _lyricsEditorPageState.scrollToStart();
     } catch (error) {
@@ -324,6 +343,160 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  Future<void> _openProject(String text) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final project = ProjectFile.decode(text);
+      final hasContents =
+          _lyricsState.rawText.trim().isNotEmpty ||
+          _assExportPageState.hasSingers;
+      if (hasContents && !await _confirmReplacingWithProject()) return;
+      await _refreshLibraries();
+      if (!mounted) return;
+      _lyricsState.loadLrcText(project.lyrics);
+      setState(
+        () => _assExportPageState.applyProject(project.settings, _fontLibrary),
+      );
+      _colorPresetLibrary.setActivePresets(
+        _assExportPageState.activeColorPresets,
+      );
+      _lyricsEditorPageState.scrollToStart();
+      final missing = _missingAssets();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            missing.isEmpty
+                ? l10n.projectImported
+                : l10n.projectImportedWithMissing(missing.join(', ')),
+          ),
+        ),
+      );
+    } catch (error) {
+      final reason = switch (error) {
+        ProjectFileException(:final problem) => switch (problem) {
+          ProjectFileProblem.notAProject => l10n.notAProject,
+          ProjectFileProblem.newerVersion => l10n.projectIsNewer,
+          ProjectFileProblem.damaged => l10n.projectIsDamaged,
+        },
+        _ => '$error',
+      };
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.projectImportFailed(reason)),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+
+  Future<bool> _confirmReplacingWithProject() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.l10n.replaceWithProjectTitle),
+        content: Text(context.l10n.replaceWithProjectBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(context.l10n.replaceAction),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
+  /// Brings the libraries up to date, as files may have been added or removed
+  /// outside the app. One that cannot be read stays as it was.
+  Future<void> _refreshLibraries() async {
+    try {
+      await Future.wait([_fontLibrary.refresh(), _avatarLibrary.refresh()]);
+    } catch (error) {
+      debugPrint('Failed to refresh the libraries: $error');
+    }
+  }
+
+  /// What the project names but the libraries lack.
+  List<String> _missingAssets() => [
+    for (final font in _assExportPageState.missingFonts)
+      context.l10n.missingFontItem(font),
+    for (final icon in _assExportPageState.missingIcons(_avatarLibrary))
+      context.l10n.missingIconItem(icon),
+  ];
+
+  Future<void> _exportProject() async {
+    final l10n = context.l10n;
+    try {
+      await _refreshLibraries();
+      if (!mounted) return;
+      _assExportPageState.resolveFonts(_fontLibrary);
+      final text = ProjectFile(
+        settings: _assExportPageState.toProject(_fontLibrary, _avatarLibrary),
+        lyrics: _lyricsState.rawText,
+      ).encode();
+      final mediaPath = _mediaFilePath;
+      final saved = await _saveTextFile(
+        name: mediaPath == null
+            ? 'project'
+            : p.basenameWithoutExtension(mediaPath),
+        extension: '.${ProjectFile.extension}',
+        contents: text,
+        dialogTitle: l10n.chooseProjectSaveLocation,
+        shareSubject: l10n.projectShareSubject,
+      );
+      if (saved == null || !mounted) return;
+      final missing = _missingAssets();
+      if (missing.isNotEmpty) {
+        await _showMissingAssets(missing);
+      } else if (saved.location case final location?) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.projectExported(location))));
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.projectExportFailed(error)),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+
+  Future<void> _showMissingAssets(List<String> missing) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      icon: Icon(
+        Icons.error_outline,
+        color: Theme.of(context).colorScheme.error,
+      ),
+      title: Text(context.l10n.projectMissingTitle),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(context.l10n.projectMissingBody),
+            const SizedBox(height: 16),
+            for (final item in missing) Text('・$item'),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(context.l10n.close),
+        ),
+      ],
+    ),
+  );
+
   Future<void> _handleDroppedFiles(DropDoneDetails details) async {
     if (_isDraggingFiles && mounted) {
       setState(() => _isDraggingFiles = false);
@@ -340,7 +513,8 @@ class _MainScreenState extends State<MainScreen> {
       if (mediaFile == null && kSupportedMediaExtensions.contains(extension)) {
         mediaFile = item;
       } else if (lyricsFile == null &&
-          kSupportedLyricsExtensions.contains(extension)) {
+          (extension == ProjectFile.extension ||
+              kSupportedLyricsExtensions.contains(extension))) {
         lyricsFile = item;
       }
     }
@@ -429,6 +603,64 @@ class _MainScreenState extends State<MainScreen> {
   /// How a file saved by [_saveToFilesApp] is found in the Files app.
   String _filesAppLocation(File file) =>
       context.l10n.filesAppLocation(p.basename(file.path));
+
+  /// Lets the user save or share [contents] as `name` + [extension]. Returns
+  /// null when they cancelled, and no location for a shared file.
+  Future<({String? location})?> _saveTextFile({
+    required String name,
+    required String extension,
+    required String contents,
+    required String dialogTitle,
+    required String Function(Object fileName) shareSubject,
+  }) async {
+    if (Platform.isAndroid || Platform.isIOS) {
+      final result = await _showMobileExportDialog(name, extension);
+      if (result == null) return null;
+      name = result['filename'] ?? name;
+
+      if (result['action'] == 'share') {
+        final fileName = '$name$extension';
+        final directory = await getTemporaryDirectory();
+        final file = File(p.join(directory.path, fileName));
+        await file.writeAsString(contents);
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path)],
+            subject: shareSubject(fileName),
+          ),
+        );
+        // The receiving app may still be reading the file.
+        Future.delayed(const Duration(minutes: 1), () {
+          try {
+            file.deleteSync();
+          } catch (_) {}
+        });
+        return (location: null);
+      }
+    }
+
+    if (Platform.isIOS) {
+      final file = await _saveToFilesApp('$name$extension', contents);
+      return mounted ? (location: _filesAppLocation(file)) : null;
+    }
+
+    final path = await FilePicker.saveFile(
+      dialogTitle: dialogTitle,
+      fileName: '$name$extension',
+      bytes: Platform.isAndroid
+          ? Uint8List.fromList(utf8.encode(contents))
+          : null,
+    );
+    if (path == null) return null;
+    if (!Platform.isAndroid) {
+      await AtomicFileWriter.writeString(
+        File(path),
+        contents,
+        allowDirectFallback: true,
+      );
+    }
+    return (location: path);
+  }
 
   Future<void> _exportLrc() async {
     final l10n = context.l10n;
@@ -830,45 +1062,67 @@ class _MainScreenState extends State<MainScreen> {
   void _showFilesBottomSheet() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (ctx) {
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.audio_file),
-                title: Text(ctx.l10n.openMediaFile),
-                subtitle: Text(ctx.l10n.openMediaFileDescription),
-                enabled: !_isLoadingMedia,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  if (!_isLoadingMedia) _openMedia();
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.description),
-                title: Text(ctx.l10n.openLyricsFile),
-                subtitle: Text(ctx.l10n.openLyricsFileDescription),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _openLrc();
-                },
-              ),
-              const Divider(),
-              ListTile(
-                leading: const Icon(Icons.note),
-                title: Text(ctx.l10n.exportTimedLyrics),
-                subtitle: Text(ctx.l10n.exportTimedLyricsDescription),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _exportLrc();
-                },
-              ),
-              const SizedBox(height: 8),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.audio_file),
+                  title: Text(ctx.l10n.openMediaFile),
+                  subtitle: Text(ctx.l10n.openMediaFileDescription),
+                  enabled: !_isLoadingMedia,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    if (!_isLoadingMedia) _openMedia();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.description),
+                  title: Text(ctx.l10n.openLyricsFile),
+                  subtitle: Text(ctx.l10n.openLyricsFileDescription),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _openLrc();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.folder_open),
+                  title: Text(ctx.l10n.importProject),
+                  subtitle: Text(ctx.l10n.importProjectDescription),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _importProject();
+                  },
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.note),
+                  title: Text(ctx.l10n.exportTimedLyrics),
+                  subtitle: Text(ctx.l10n.exportTimedLyricsDescription),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _exportLrc();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.save_outlined),
+                  title: Text(ctx.l10n.exportProject),
+                  subtitle: Text(ctx.l10n.exportProjectDescription),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _exportProject();
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         );
       },
@@ -1252,6 +1506,8 @@ class _MainScreenState extends State<MainScreen> {
       child: switch (_selectedPageIndex) {
         0 => _buildTimingScreen(context),
         1 => AssExportScreen(
+          // A project replaces what the page has read into its fields.
+          key: ValueKey(_assExportPageState.projectRevision),
           drawer: _buildDrawer(context),
           mediaFilePath: _mediaFilePath,
           document: _lyricsState.document,

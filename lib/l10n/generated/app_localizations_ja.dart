@@ -63,10 +63,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get dropMediaOrLyricsHere => 'メディアまたは歌詞ファイルをここにドロップ';
+  String get dropMediaOrLyricsHere => 'メディア、歌詞、プロジェクトのファイルをここにドロップ';
 
   @override
-  String get unsupportedDroppedFiles => '読み込めるメディアまたは歌詞ファイルがありません。';
+  String get unsupportedDroppedFiles => '読み込めるメディア、歌詞、プロジェクトのファイルがありません。';
 
   @override
   String get exportFile => 'ファイルを出力';
@@ -1059,7 +1059,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get singerIconsSessionOnly =>
-      'ここでの変更はアプリを閉じるまで有効です。アイコンのファイル名は変わりません。';
+      'ここでの変更は、プロジェクトにエクスポートしない限り、アプリを閉じるまで有効です。アイコンのファイル名は変わりません。';
 
   @override
   String get undo => '元に戻す';
@@ -1072,5 +1072,93 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String markersKept(Object names) {
     return '歌詞の中の「$names」は変更していません。新しい名前が歌詞にすでにあるか、使えない文字を含むためです。';
+  }
+
+  @override
+  String get importProject => 'プロジェクトをインポート';
+
+  @override
+  String get importProjectDescription => '歌詞と ASS 出力の設定をまとめて読み込みます';
+
+  @override
+  String get exportProject => 'プロジェクトをエクスポート';
+
+  @override
+  String get exportProjectDescription => '歌詞と ASS 出力の設定を 1 つのテキストファイルに保存します';
+
+  @override
+  String get chooseProjectSaveLocation => 'プロジェクトの保存先を選択';
+
+  @override
+  String projectShareSubject(Object fileName) {
+    return 'yuukilyrics プロジェクト：$fileName';
+  }
+
+  @override
+  String get replaceWithProjectTitle => '今の内容を置き換えますか？';
+
+  @override
+  String get replaceWithProjectBody => '編集中の歌詞と ASS 出力の設定は、プロジェクトの内容に置き換わります。';
+
+  @override
+  String get replaceAction => '置き換える';
+
+  @override
+  String get projectImported => 'プロジェクトをインポートしました。';
+
+  @override
+  String projectImportedWithMissing(Object names) {
+    return 'プロジェクトをインポートしましたが、見つからない素材があります：$names';
+  }
+
+  @override
+  String projectExported(Object path) {
+    return 'プロジェクトをエクスポートしました：$path';
+  }
+
+  @override
+  String projectImportFailed(Object error) {
+    return 'プロジェクトをインポートできませんでした：$error';
+  }
+
+  @override
+  String projectExportFailed(Object error) {
+    return 'プロジェクトをエクスポートできませんでした：$error';
+  }
+
+  @override
+  String get notAProject => 'yuukilyrics のプロジェクトではありません。';
+
+  @override
+  String get projectIsNewer => '新しいバージョンの yuukilyrics で作られています。アプリを更新してください。';
+
+  @override
+  String get projectIsDamaged => '設定の部分を YAML として読み取れません。';
+
+  @override
+  String get projectMissingTitle => '見つからない素材があります';
+
+  @override
+  String get projectMissingBody =>
+      'プロジェクトのファイルは保存しました。ただし、設定で指定されている次の素材がライブラリにないため、代わりにデフォルト設定を使っています。';
+
+  @override
+  String missingFontItem(Object name) {
+    return 'フォント：$name';
+  }
+
+  @override
+  String missingIconItem(Object name) {
+    return '歌手アイコン：$name';
+  }
+
+  @override
+  String fontMissing(Object font, Object fallback) {
+    return '「$font」が見つかりません（代用：$fallback）';
+  }
+
+  @override
+  String singerIconsMissing(Object names) {
+    return 'アイコンが見つかりません：$names';
   }
 }

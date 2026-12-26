@@ -35,6 +35,18 @@ class OpenTypeFontFaceInfo {
     return '$familyName $subfamilyName';
   }
 
+  /// The family as the app shows it.
+  String get familyLabel {
+    final name = familyName.trim();
+    return name.isEmpty ? displayName : name;
+  }
+
+  /// The weight and slant as the app shows them.
+  String get styleLabel {
+    final name = subfamilyName.trim();
+    return name.isEmpty ? 'Regular' : name;
+  }
+
   String get assFontName {
     // ASS Fontname is a font family. Weight and slant are selected through the
     // Bold and Italic style fields; including a subfamily such as "Bold" here

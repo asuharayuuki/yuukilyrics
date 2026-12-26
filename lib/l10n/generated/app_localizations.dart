@@ -197,13 +197,13 @@ abstract class AppLocalizations {
   /// No description provided for @dropMediaOrLyricsHere.
   ///
   /// In ja, this message translates to:
-  /// **'メディアまたは歌詞ファイルをここにドロップ'**
+  /// **'メディア、歌詞、プロジェクトのファイルをここにドロップ'**
   String get dropMediaOrLyricsHere;
 
   /// No description provided for @unsupportedDroppedFiles.
   ///
   /// In ja, this message translates to:
-  /// **'読み込めるメディアまたは歌詞ファイルがありません。'**
+  /// **'読み込めるメディア、歌詞、プロジェクトのファイルがありません。'**
   String get unsupportedDroppedFiles;
 
   /// No description provided for @exportFile.
@@ -1910,7 +1910,7 @@ abstract class AppLocalizations {
   /// No description provided for @singerIconsSessionOnly.
   ///
   /// In ja, this message translates to:
-  /// **'ここでの変更はアプリを閉じるまで有効です。アイコンのファイル名は変わりません。'**
+  /// **'ここでの変更は、プロジェクトにエクスポートしない限り、アプリを閉じるまで有効です。アイコンのファイル名は変わりません。'**
   String get singerIconsSessionOnly;
 
   /// No description provided for @undo.
@@ -1930,6 +1930,144 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'歌詞の中の「{names}」は変更していません。新しい名前が歌詞にすでにあるか、使えない文字を含むためです。'**
   String markersKept(Object names);
+
+  /// No description provided for @importProject.
+  ///
+  /// In ja, this message translates to:
+  /// **'プロジェクトをインポート'**
+  String get importProject;
+
+  /// No description provided for @importProjectDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'歌詞と ASS 出力の設定をまとめて読み込みます'**
+  String get importProjectDescription;
+
+  /// No description provided for @exportProject.
+  ///
+  /// In ja, this message translates to:
+  /// **'プロジェクトをエクスポート'**
+  String get exportProject;
+
+  /// No description provided for @exportProjectDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'歌詞と ASS 出力の設定を 1 つのテキストファイルに保存します'**
+  String get exportProjectDescription;
+
+  /// No description provided for @chooseProjectSaveLocation.
+  ///
+  /// In ja, this message translates to:
+  /// **'プロジェクトの保存先を選択'**
+  String get chooseProjectSaveLocation;
+
+  /// No description provided for @projectShareSubject.
+  ///
+  /// In ja, this message translates to:
+  /// **'yuukilyrics プロジェクト：{fileName}'**
+  String projectShareSubject(Object fileName);
+
+  /// No description provided for @replaceWithProjectTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'今の内容を置き換えますか？'**
+  String get replaceWithProjectTitle;
+
+  /// No description provided for @replaceWithProjectBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'編集中の歌詞と ASS 出力の設定は、プロジェクトの内容に置き換わります。'**
+  String get replaceWithProjectBody;
+
+  /// No description provided for @replaceAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'置き換える'**
+  String get replaceAction;
+
+  /// No description provided for @projectImported.
+  ///
+  /// In ja, this message translates to:
+  /// **'プロジェクトをインポートしました。'**
+  String get projectImported;
+
+  /// No description provided for @projectImportedWithMissing.
+  ///
+  /// In ja, this message translates to:
+  /// **'プロジェクトをインポートしましたが、見つからない素材があります：{names}'**
+  String projectImportedWithMissing(Object names);
+
+  /// No description provided for @projectExported.
+  ///
+  /// In ja, this message translates to:
+  /// **'プロジェクトをエクスポートしました：{path}'**
+  String projectExported(Object path);
+
+  /// No description provided for @projectImportFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'プロジェクトをインポートできませんでした：{error}'**
+  String projectImportFailed(Object error);
+
+  /// No description provided for @projectExportFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'プロジェクトをエクスポートできませんでした：{error}'**
+  String projectExportFailed(Object error);
+
+  /// No description provided for @notAProject.
+  ///
+  /// In ja, this message translates to:
+  /// **'yuukilyrics のプロジェクトではありません。'**
+  String get notAProject;
+
+  /// No description provided for @projectIsNewer.
+  ///
+  /// In ja, this message translates to:
+  /// **'新しいバージョンの yuukilyrics で作られています。アプリを更新してください。'**
+  String get projectIsNewer;
+
+  /// No description provided for @projectIsDamaged.
+  ///
+  /// In ja, this message translates to:
+  /// **'設定の部分を YAML として読み取れません。'**
+  String get projectIsDamaged;
+
+  /// No description provided for @projectMissingTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'見つからない素材があります'**
+  String get projectMissingTitle;
+
+  /// No description provided for @projectMissingBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'プロジェクトのファイルは保存しました。ただし、設定で指定されている次の素材がライブラリにないため、代わりにデフォルト設定を使っています。'**
+  String get projectMissingBody;
+
+  /// No description provided for @missingFontItem.
+  ///
+  /// In ja, this message translates to:
+  /// **'フォント：{name}'**
+  String missingFontItem(Object name);
+
+  /// No description provided for @missingIconItem.
+  ///
+  /// In ja, this message translates to:
+  /// **'歌手アイコン：{name}'**
+  String missingIconItem(Object name);
+
+  /// No description provided for @fontMissing.
+  ///
+  /// In ja, this message translates to:
+  /// **'「{font}」が見つかりません（代用：{fallback}）'**
+  String fontMissing(Object font, Object fallback);
+
+  /// No description provided for @singerIconsMissing.
+  ///
+  /// In ja, this message translates to:
+  /// **'アイコンが見つかりません：{names}'**
+  String singerIconsMissing(Object names);
 }
 
 class _AppLocalizationsDelegate

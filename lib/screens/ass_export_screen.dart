@@ -8,7 +8,9 @@ import '../models/lyric_ast.dart';
 import '../models/font_library_asset.dart';
 import '../models/ass_export_settings.dart';
 import '../models/color_preset_asset.dart';
+import '../models/project_font.dart';
 import '../services/ass_exporter.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'dart:typed_data';
@@ -18,7 +20,7 @@ import 'singer_avatar_library_screen.dart';
 import '../services/font_service.dart';
 import '../services/font_library_service.dart';
 import '../services/color_preset_library_service.dart';
-import '../services/open_type_font.dart';
+import '../services/project_file.dart';
 import '../services/n3_color_import_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -76,16 +78,6 @@ class _FontLibraryChoice {
       faceIndex = null,
       useBuiltIn = false,
       openManager = false;
-}
-
-String _fontFamilyLabel(OpenTypeFontFaceInfo face) {
-  final familyName = face.familyName.trim();
-  return familyName.isEmpty ? face.displayName : familyName;
-}
-
-String _fontStyleLabel(OpenTypeFontFaceInfo face) {
-  final styleName = face.subfamilyName.trim();
-  return styleName.isEmpty ? 'Regular' : styleName;
 }
 
 class AssExportScreen extends StatefulWidget {
@@ -238,6 +230,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
   bool _isExporting = false;
   bool _isOpeningPreview = false;
   String? _previewFontFamily;
+  late final int _projectRevision;
 
   String? get _customFontPath => _pageState._customFontPath;
   String get _fontName => _pageState._fontName;
@@ -267,7 +260,6 @@ class _AssExportScreenState extends State<AssExportScreen> {
   AssColorValue get _unsungDecorationColor => _pageState._unsungDecorationColor;
   set _unsungDecorationColor(AssColorValue value) =>
       _pageState._unsungDecorationColor = value;
-  SingerColorPreset get _defaultColorPreset => _pageState._defaultColorPreset;
   set _defaultColorPreset(SingerColorPreset value) =>
       _pageState._defaultColorPreset = value;
   double get _fontSize => _pageState._fontSize;
@@ -312,6 +304,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
   void initState() {
     super.initState();
     _pageState = widget.pageState;
+    _projectRevision = _pageState.projectRevision;
     _singerControllers = [
       for (final singer in _singerColors)
         TextEditingController(text: singer.prefix),
@@ -368,16 +361,8 @@ class _AssExportScreenState extends State<AssExportScreen> {
 
   void _handleFontLibraryChanged() {
     if (!mounted || widget.fontLibrary.isLoading) return;
-    final latinPath = _pageState._latinFont?.path;
-    if (latinPath != null && !widget.fontLibrary.containsPath(latinPath)) {
-      _pageState.applyLatinFontSelection(null);
-    }
-    final selectedPath = _customFontPath;
-    if (selectedPath != null &&
-        !widget.fontLibrary.containsPath(selectedPath)) {
-      _selectBundledFont();
-      return;
-    }
+    _pageState.resolveFonts(widget.fontLibrary);
+    if (_customFontPath == null) _previewFontFamily = null;
     unawaited(_loadPersistedPreviewFont());
     setState(() {});
   }
@@ -405,6 +390,11 @@ class _AssExportScreenState extends State<AssExportScreen> {
     setState(() {
       _pageState._sourceResolutionPath = mediaPath;
       _baselineResolutionHeight = paddedHeight;
+      // A project says itself how large its subtitles are.
+      if (_pageState._keepsResolution) {
+        _pageState._keepsResolution = false;
+        return;
+      }
       _resolutionHeight = paddedHeight;
       _resolutionController.text = paddedHeight.toString();
     });
@@ -661,6 +651,8 @@ class _AssExportScreenState extends State<AssExportScreen> {
 
   Widget _buildTypographySection() {
     final latinFont = _pageState._latinFont;
+    final missingFont = _pageState._missingFont;
+    final missingLatinFont = _pageState._missingLatinFont;
     return _buildSection(
       title: context.l10n.textSettings,
       children: [
@@ -668,6 +660,9 @@ class _AssExportScreenState extends State<AssExportScreen> {
           icon: Icons.font_download_outlined,
           title: context.l10n.japaneseLyricsFont,
           subtitle: '$_fontDisplayName · $_fontStyleName',
+          warning: missingFont == null
+              ? null
+              : context.l10n.fontMissing(missingFont.label, _fontDisplayName),
           onTap: _showFontLibraryPicker,
         ),
         _buildDivider(),
@@ -677,6 +672,12 @@ class _AssExportScreenState extends State<AssExportScreen> {
           subtitle: latinFont == null
               ? context.l10n.useJapaneseLyricsFont
               : '${latinFont.displayName} · ${latinFont.styleName}',
+          warning: missingLatinFont == null
+              ? null
+              : context.l10n.fontMissing(
+                  missingLatinFont.label,
+                  context.l10n.useJapaneseLyricsFont,
+                ),
           onTap: () => _showFontLibraryPicker(latin: true),
         ),
         if (widget.onManageFonts != null) ...[
@@ -808,12 +809,16 @@ class _AssExportScreenState extends State<AssExportScreen> {
       final count = singers
           .where((singer) => icons.iconOf(singer, widget.avatarLibrary) != null)
           .length;
+      final missing = _pageState.missingIcons(widget.avatarLibrary);
       return _buildSettingTile(
         icon: Icons.account_circle_outlined,
         title: context.l10n.singerIconSection,
         subtitle: icons.isShown
             ? context.l10n.singerIconsShown(count, singers.length)
             : context.l10n.singerIconsHidden,
+        warning: missing.isEmpty
+            ? null
+            : context.l10n.singerIconsMissing(missing.join(', ')),
         onTap: _showSingerIconSheet,
       );
     },
@@ -918,19 +923,25 @@ class _AssExportScreenState extends State<AssExportScreen> {
 
   /// A Material 3 list row. Rows with [onTap] and no other trailing widget
   /// get a chevron. [below] holds a control that needs the full row width.
+  /// A [warning] takes the place of [subtitle].
   Widget _buildSettingTile({
     required IconData icon,
     required String title,
     String? subtitle,
+    String? warning,
     Widget? trailing,
     VoidCallback? onTap,
     Widget? below,
   }) {
     final theme = Theme.of(context);
     final tile = ListTile(
-      leading: Icon(icon),
+      leading: warning == null
+          ? Icon(icon)
+          : Icon(Icons.warning_amber_rounded, color: theme.colorScheme.error),
       title: Text(title),
-      subtitle: subtitle == null
+      subtitle: warning != null
+          ? Text(warning, style: TextStyle(color: theme.colorScheme.error))
+          : subtitle == null
           ? null
           : Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing:
@@ -1142,6 +1153,8 @@ class _AssExportScreenState extends State<AssExportScreen> {
   /// Applies finished name changes to the rows of several singers, to the
   /// lyrics and to the choice of icons. Returns whether there were any.
   bool _commitSingerNames({bool isDisposing = false}) {
+    // The rows of a project just opened are not renamed ones.
+    if (_projectRevision != _pageState.projectRevision) return false;
     final before = _committedNames;
     final current = _currentNames;
     if (before.length != current.length) {
@@ -1177,7 +1190,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
     );
 
     final library = widget.colorPresetLibrary;
-    final presets = _activeColorPresets();
+    final presets = _pageState.activeColorPresets;
     final onSingersRenamed = widget.onSingersRenamed;
     final markers = [
       for (final name in before)
@@ -1247,26 +1260,11 @@ class _AssExportScreenState extends State<AssExportScreen> {
     _unsungDecorationColor = colors.unsungDecorationColor;
   }
 
-  SingerColorInfo _currentDefaultColors(String name) => SingerColorInfo(
-    prefix: name,
-    preset: _defaultColorPreset,
-    sungTextColor: _sungTextColor,
-    sungOutlineColor: _sungOutlineColor,
-    sungDecorationColor: _sungDecorationColor,
-    unsungTextColor: _unsungTextColor,
-    unsungOutlineColor: _unsungOutlineColor,
-    unsungDecorationColor: _unsungDecorationColor,
-  );
+  SingerColorInfo _currentDefaultColors(String name) =>
+      _pageState._defaultColors(name);
 
-  List<SingerColorInfo> _singerColorsForMatching() {
-    final promotedName = _pageState._defaultColorName?.trim();
-    if (promotedName == null ||
-        promotedName.isEmpty ||
-        _singerColors.any((singer) => singer.prefix.trim() == promotedName)) {
-      return List.of(_singerColors);
-    }
-    return [_currentDefaultColors(promotedName), ..._singerColors];
-  }
+  List<SingerColorInfo> _singerColorsForMatching() =>
+      _pageState._singerColorsForMatching();
 
   String _serializeCurrentSingerColors() {
     final header = <String>[
@@ -1677,38 +1675,6 @@ class _AssExportScreenState extends State<AssExportScreen> {
     singer.unsungDecorationColor = palette.unsungDecorationColor;
   }
 
-  ColorPresetValue _toPresetValue(AssColorValue value) {
-    if (!value.isGradient) {
-      return ColorPresetValue.solid(value.color0.toARGB32());
-    }
-    return ColorPresetValue.withStops(
-      mode: value.isMillefeuille
-          ? ColorFillMode.millefeuille
-          : ColorFillMode.gradient,
-      stops: value.effectiveStops.map(
-        (stop) => ColorPresetStop(
-          position: stop.position,
-          color: stop.color.toARGB32(),
-        ),
-      ),
-    );
-  }
-
-  AssColorValue _fromPresetValue(ColorPresetValue value) {
-    if (!value.isGradient) return AssColorValue.solid(Color(value.color0));
-    return AssColorValue.withStops(
-      mode: value.isMillefeuille
-          ? AssColorMode.millefeuille
-          : AssColorMode.gradient,
-      stops: value.stops
-          .map(
-            (stop) =>
-                AssColorStop(position: stop.position, color: Color(stop.color)),
-          )
-          .toList(growable: false),
-    );
-  }
-
   SingerColorInfo _singerFromColorPreset(ColorPresetAsset preset) {
     return SingerColorInfo(
       prefix: preset.name,
@@ -1722,26 +1688,8 @@ class _AssExportScreenState extends State<AssExportScreen> {
     );
   }
 
-  ColorPresetAsset _colorPresetFromSinger(String name, SingerColorInfo singer) {
-    return ColorPresetAsset(
-      name: name,
-      sungTextColor: _toPresetValue(singer.sungTextColor),
-      sungOutlineColor: _toPresetValue(singer.sungOutlineColor),
-      sungDecorationColor: _toPresetValue(singer.sungDecorationColor),
-      unsungTextColor: _toPresetValue(singer.unsungTextColor),
-      unsungOutlineColor: _toPresetValue(singer.unsungOutlineColor),
-      unsungDecorationColor: _toPresetValue(singer.unsungDecorationColor),
-    );
-  }
-
   void _publishActiveColorPresets() =>
-      widget.colorPresetLibrary.setActivePresets(_activeColorPresets());
-
-  List<ColorPresetAsset> _activeColorPresets() => [
-    for (final singer in _singerColorsForMatching())
-      if (singer.prefix.trim().isNotEmpty)
-        _colorPresetFromSinger(singer.prefix.trim(), singer),
-  ];
+      widget.colorPresetLibrary.setActivePresets(_pageState.activeColorPresets);
 
   Future<String?> _showColorPresetNameDialog({
     String? title,
@@ -2568,10 +2516,10 @@ class _AssExportScreenState extends State<AssExportScreen> {
                         library: widget.fontLibrary,
                         asset: asset,
                         face: face,
-                        text: _fontFamilyLabel(face),
+                        text: face.familyLabel,
                         style: titleStyle,
                       ),
-                      subtitle: _fontStyleLabel(face),
+                      subtitle: face.styleLabel,
                       selected:
                           selectedPath == asset.path &&
                           selectedFaceIndex == face.index,
@@ -2597,8 +2545,8 @@ class _AssExportScreenState extends State<AssExportScreen> {
         final chosen? => FontFaceSelection(
           path: asset!.path,
           faceIndex: chosen.index,
-          displayName: _fontFamilyLabel(chosen),
-          styleName: _fontStyleLabel(chosen),
+          displayName: chosen.familyLabel,
+          styleName: chosen.styleLabel,
         ),
         null when selected.useBuiltIn => const FontFaceSelection(
           path: null,
@@ -2631,8 +2579,8 @@ class _AssExportScreenState extends State<AssExportScreen> {
           customFontPath: asset.path,
           fontFaceIndex: face.index,
           fontName: face.assFontName,
-          fontDisplayName: _fontFamilyLabel(face),
-          fontStyleName: _fontStyleLabel(face),
+          fontDisplayName: face.familyLabel,
+          fontStyleName: face.styleLabel,
         );
       });
     } catch (error) {
