@@ -15,6 +15,9 @@ class ToolbarAreaPageState {
 }
 
 class ToolbarArea extends StatefulWidget {
+  /// The height without the rows that open below the buttons.
+  static const double collapsedHeight = 56;
+
   final MediaPlayerService mediaPlayer;
   final LyricsStateService lyricsState;
   final ColorPresetLibraryService colorPresetLibrary;
@@ -131,7 +134,7 @@ class _ToolbarAreaState extends State<ToolbarArea> {
           children: [
             // Main toolbar row
             SizedBox(
-              height: 56,
+              height: ToolbarArea.collapsedHeight,
               child: SingleChildScrollView(
                 key: const PageStorageKey<String>('timing-toolbar-scroll'),
                 scrollDirection: Axis.horizontal,

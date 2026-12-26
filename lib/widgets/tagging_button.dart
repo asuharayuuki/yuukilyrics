@@ -5,6 +5,8 @@ import '../services/lyrics_state_service.dart';
 import '../services/media_player_service.dart';
 
 class TaggingButton extends StatefulWidget {
+  static const double height = 80;
+
   final LyricsStateService lyricsState;
   final MediaPlayerService mediaPlayer;
 
@@ -55,7 +57,7 @@ class _TaggingButtonState extends State<TaggingButton> {
         final active = widget.lyricsState.activeCursor != null;
         return Container(
           width: double.infinity,
-          height: 80,
+          height: TaggingButton.height,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             gradient: LinearGradient(

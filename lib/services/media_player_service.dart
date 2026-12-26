@@ -32,6 +32,9 @@ class MediaPlayerService extends ChangeNotifier {
     return _basePosition;
   }
 
+  /// Changes whenever something seeks, unlike when playback merely goes on.
+  int get seekCount => _seekGeneration;
+
   Duration get duration => _duration;
   double get pitch => _pitch;
   double get rate => _rate;

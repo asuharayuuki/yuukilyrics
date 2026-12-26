@@ -78,6 +78,9 @@ void main() {
 
 class _FakeMediaPlayer extends ChangeNotifier implements MediaPlayerService {
   @override
+  int get seekCount => 0;
+
+  @override
   bool get isPlaying => false;
 
   @override

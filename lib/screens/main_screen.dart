@@ -11,6 +11,7 @@ import '../services/text_file_decoder.dart';
 import '../widgets/timeline_waveform.dart';
 import '../widgets/lyrics_editor.dart';
 import '../widgets/plain_lyrics_editor.dart';
+import '../widgets/timing_layout.dart';
 import '../widgets/toolbar_area.dart';
 import '../widgets/tagging_button.dart';
 import '../widgets/exported_video_dialog.dart';
@@ -303,6 +304,7 @@ class _MainScreenState extends State<MainScreen> {
       final text = TextFileDecoder.decode(await File(path).readAsBytes()).text;
       if (!mounted) return;
       _lyricsState.loadLrcText(text);
+      _lyricsEditorPageState.scrollToStart();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1376,58 +1378,54 @@ class _MainScreenState extends State<MainScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: Column(
-        children: [
-          // Timeline & Waveform
-          Expanded(
-            flex: 2,
-            child: Container(
-              margin: const EdgeInsets.all(12.0),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withAlpha(51),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+      body: TimingLayout(
+        // The main tagging button is hidden while the on-screen keyboard is up
+        // so the text being edited keeps the room.
+        fixedHeight:
+            ToolbarArea.collapsedHeight +
+            16 +
+            (keyboardVisible ? 0 : TaggingButton.height + 16),
+        waveform: Container(
+          margin: const EdgeInsets.all(12.0),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withAlpha(51),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
               ),
-              clipBehavior: Clip.antiAlias,
-              child: TimelineWaveform(
-                mediaPlayer: _mediaPlayer,
-                waveformData: _waveformData,
-                lyricsState: _lyricsState,
-                pageState: _timelinePageState,
-              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: TimelineWaveform(
+            mediaPlayer: _mediaPlayer,
+            waveformData: _waveformData,
+            lyricsState: _lyricsState,
+            pageState: _timelinePageState,
+          ),
+        ),
+        lyrics: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 12.0),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
             ),
           ),
-
-          // Lyrics Editor
-          Expanded(
-            flex: 5,
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 12.0),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          child: _isPlainTextMode
+              ? PlainLyricsEditor(lyricsState: _lyricsState)
+              : LyricsEditor(
+                  isTextMode: _isTextMode,
+                  lyricsState: _lyricsState,
+                  mediaPlayer: _mediaPlayer,
+                  colorPresetLibrary: _colorPresetLibrary,
+                  pageState: _lyricsEditorPageState,
                 ),
-              ),
-              child: _isPlainTextMode
-                  ? PlainLyricsEditor(lyricsState: _lyricsState)
-                  : LyricsEditor(
-                      isTextMode: _isTextMode,
-                      lyricsState: _lyricsState,
-                      mediaPlayer: _mediaPlayer,
-                      colorPresetLibrary: _colorPresetLibrary,
-                      pageState: _lyricsEditorPageState,
-                    ),
-            ),
-          ),
-
+        ),
+        controls: [
           Padding(
             padding: const EdgeInsets.symmetric(
               vertical: 8.0,
@@ -1443,8 +1441,6 @@ class _MainScreenState extends State<MainScreen> {
             ),
           ),
 
-          // Main Tagging Button, hidden while the on-screen keyboard is up
-          // so the text being edited keeps the room.
           if (!keyboardVisible)
             Padding(
               padding: const EdgeInsets.fromLTRB(12.0, 0, 12.0, 16.0),

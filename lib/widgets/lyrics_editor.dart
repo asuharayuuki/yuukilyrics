@@ -68,6 +68,16 @@ class LyricsEditorPageState {
   double _textVerticalOffset = 0;
   double _lyricsScale = 1.0;
   TextSelection _textSelection = const TextSelection.collapsed(offset: 0);
+  VoidCallback? _onScrolledToStart;
+
+  /// Shows the start of the lyrics, for when other lyrics are opened.
+  void scrollToStart() {
+    _standardVerticalOffset = 0;
+    _standardHorizontalOffset = 0;
+    _textVerticalOffset = 0;
+    _textSelection = const TextSelection.collapsed(offset: 0);
+    _onScrolledToStart?.call();
+  }
 }
 
 // ─── LyricsEditor Widget ─────────────────────────────────────────────────
@@ -111,8 +121,22 @@ class _LyricsEditorState extends State<LyricsEditor> {
   /// playback does not scroll them back to the line being sung.
   Timer? _followDelay;
   bool _isUserScrolling = false;
-  bool _missedFollow = false;
   static const _followDelayDuration = Duration(seconds: 3);
+
+  /// The line the lyrics were last scrolled to, or null once the user moved
+  /// them elsewhere.
+  int? _shownLine;
+  int _lastSeekCount = 0;
+
+  /// Whether the change being announced comes from a press on the lyrics. The
+  /// pressed character is in view already and must stay under the finger.
+  bool _isPressHandled = false;
+
+  /// A touch that selects a character unless it turns out to be a scroll.
+  ({int pointer, Offset position, VoidCallback select})? _pendingTouch;
+
+  /// The check mark hit by the press that is about to reach its character.
+  TaggingSlot? _pressedSlot;
   double? _pinchStartDistance;
   double _pinchStartScale = 1.0;
   double _pinchStartHorizontalOffset = 0;
@@ -161,13 +185,22 @@ class _LyricsEditorState extends State<LyricsEditor> {
     widget.lyricsState.addListener(_onStateChanged);
     widget.mediaPlayer?.addListener(_onPositionChanged);
     widget.colorPresetLibrary.addListener(_onColorPresetsChanged);
+    widget.pageState._onScrolledToStart = _scrollToStart;
+    _lastSeekCount = widget.mediaPlayer?.seekCount ?? 0;
     _onStateChanged();
     _onPositionChanged();
+    // Playback may have moved on while another view was open.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _followsPlayback) _showActiveLine();
+    });
   }
 
   @override
   void dispose() {
     _followDelay?.cancel();
+    if (widget.pageState._onScrolledToStart == _scrollToStart) {
+      widget.pageState._onScrolledToStart = null;
+    }
     _textScrollController.removeListener(_syncGutterScroll);
     _textController.removeListener(_onTextChanged);
     _scrollController.removeListener(_saveStandardVerticalOffset);
@@ -184,6 +217,19 @@ class _LyricsEditorState extends State<LyricsEditor> {
     _horizontalScrollController.dispose();
     _lyricsScale.dispose();
     super.dispose();
+  }
+
+  void _scrollToStart() {
+    _followDelay?.cancel();
+    _followDelay = null;
+    _shownLine = null;
+    for (final controller in [
+      _scrollController,
+      _horizontalScrollController,
+      _textScrollController,
+    ]) {
+      if (controller.hasClients) controller.jumpTo(0);
+    }
   }
 
   void _syncGutterScroll() {
@@ -225,6 +271,7 @@ class _LyricsEditorState extends State<LyricsEditor> {
     super.didUpdateWidget(oldWidget);
     if (widget.isTextMode != oldWidget.isTextMode) {
       _isUserScrolling = false;
+      _pendingTouch = null;
       if (widget.isTextMode) {
         // Switching TO Text Mode
         final sel = widget.lyricsState.selectionPath;
@@ -335,13 +382,13 @@ class _LyricsEditorState extends State<LyricsEditor> {
       final lineIdx = ac.lineIndex;
       if (lineIdx != _lastActiveCursorLine) {
         _lastActiveCursorLine = lineIdx;
-        _scrollToLine(lineIdx, 0.3);
+        if (!_isPressHandled) _scrollToLine(lineIdx, 0.3);
       }
       final signature = _cursorSignature(ac);
       if (signature != _lastActiveCursorSignature) {
         _lastActiveCursorSignature = signature;
         _activeCursorCellKeys.putIfAbsent(signature, () => GlobalKey());
-        _scheduleActiveCursorReveal();
+        if (!_isPressHandled) _scheduleActiveCursorReveal();
       }
     } else {
       _lastActiveCursorLine = -1;
@@ -350,33 +397,84 @@ class _LyricsEditorState extends State<LyricsEditor> {
   }
 
   void _onPositionChanged() {
-    final pos = widget.mediaPlayer?.position;
+    final player = widget.mediaPlayer;
     final doc = widget.lyricsState.document;
-    if (pos != null && doc != null && doc.lines.isNotEmpty) {
-      int newActiveLine = -1;
-      final count = _cachedLineStartTimes.length;
-      for (int i = count - 1; i >= 0; i--) {
-        final lineStartTime = _cachedLineStartTimes[i];
-        if (lineStartTime != null && pos >= lineStartTime) {
-          newActiveLine = i;
-          break;
-        }
-      }
-      if (newActiveLine != -1 && newActiveLine != _currentActiveLine) {
-        setState(() {
-          _currentActiveLine = newActiveLine;
-        });
+    if (player == null || doc == null || doc.lines.isEmpty) return;
 
-        // If tagging mode is active, do NOT auto-scroll based on audio playback time
-        // to avoid layout fights/conflicts with manual scrolling or cursor scrolling.
-        if (widget.lyricsState.activeCursor == null) {
-          if (_isUserScrolling || _followDelay != null) {
-            _missedFollow = true;
-          } else {
-            _scrollToLine(newActiveLine, 0.1);
-          }
-        }
+    final hasJumped = player.seekCount != _lastSeekCount;
+    _lastSeekCount = player.seekCount;
+    final activeLine = _lineAt(player.position, isExact: hasJumped);
+    final hasChanged = activeLine != _currentActiveLine;
+    if (hasChanged) {
+      setState(() {
+        _currentActiveLine = activeLine;
+      });
+    }
+    if (_isPressHandled) return;
+
+    if (hasJumped) {
+      // The user went to another time, as by dragging the waveform. Show it,
+      // whatever the lyrics were held at before.
+      _followDelay?.cancel();
+      _followDelay = null;
+      _showActiveLine();
+    } else if (hasChanged && _followsPlayback) {
+      _showActiveLine();
+    }
+  }
+
+  /// The line sung at [position]: the one that started last, wherever it is
+  /// in the lyrics. -1 before the first one.
+  int _lineAt(Duration position, {required bool isExact}) {
+    if (!isExact &&
+        _currentActiveLine >= 0 &&
+        _currentActiveLine < _cachedLineStartTimes.length) {
+      // The player reports a position slightly before the one it was sent to.
+      // At the start of a line that must not lead back to the line before.
+      final start = _cachedLineStartTimes[_currentActiveLine];
+      if (start != null &&
+          position < start &&
+          start - position <= const Duration(milliseconds: 150)) {
+        return _currentActiveLine;
       }
+    }
+    var result = -1;
+    Duration? resultStart;
+    for (final (index, start) in _cachedLineStartTimes.indexed) {
+      if (start == null || start > position) continue;
+      if (resultStart == null || start > resultStart) {
+        result = index;
+        resultStart = start;
+      }
+    }
+    return result;
+  }
+
+  /// Whether playback may scroll the lyrics now. While tagging they follow
+  /// the cursor instead.
+  bool get _followsPlayback =>
+      !widget.isTextMode &&
+      widget.lyricsState.activeCursor == null &&
+      (widget.mediaPlayer?.isPlaying ?? false) &&
+      !_isUserScrolling &&
+      _followDelay == null &&
+      _scalePointers.isEmpty;
+
+  void _showActiveLine() {
+    if (widget.isTextMode) return;
+    // Before the first line, show what comes next.
+    final line = _currentActiveLine >= 0
+        ? _currentActiveLine
+        : _cachedLineStartTimes.indexWhere((start) => start != null);
+    if (line < 0 || line == _shownLine) return;
+    _scrollToLine(line, 0.1);
+    if (_horizontalScrollController.hasClients &&
+        _horizontalScrollController.offset > 0) {
+      _horizontalScrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+      );
     }
   }
 
@@ -385,6 +483,7 @@ class _LyricsEditorState extends State<LyricsEditor> {
   bool _onUserScroll(UserScrollNotification notification) {
     _isUserScrolling = notification.direction != ScrollDirection.idle;
     if (_isUserScrolling) {
+      _shownLine = null;
       _followDelay?.cancel();
       _followDelay = null;
     } else {
@@ -397,23 +496,76 @@ class _LyricsEditorState extends State<LyricsEditor> {
     _followDelay?.cancel();
     _followDelay = Timer(_followDelayDuration, () {
       _followDelay = null;
-      final missed = _missedFollow;
-      _missedFollow = false;
-      // While tagging, the lyrics follow the cursor instead.
-      if (!mounted ||
-          widget.isTextMode ||
-          _currentActiveLine < 0 ||
-          widget.lyricsState.activeCursor != null) {
-        return;
-      }
-      if (missed || (widget.mediaPlayer?.isPlaying ?? false)) {
-        _scrollToLine(_currentActiveLine, 0.1);
+      if (mounted && _followsPlayback) _showActiveLine();
+    });
+  }
+
+  void _handlePress(VoidCallback action) {
+    _isPressHandled = true;
+    try {
+      action();
+    } finally {
+      _isPressHandled = false;
+    }
+  }
+
+  void _handleCellPointerDown(PointerDownEvent event, CharCell cell) {
+    final slot = _pressedSlot;
+    _pressedSlot = null;
+    void select() => _handlePress(() {
+      widget.lyricsState.setSelection(
+        cell.lineIndex,
+        cell.nodeIndex,
+        cell.charOffset,
+        cell.tagNodeIndex,
+        cell.text.length,
+      );
+      // After the selection, which moves the cursor to the first check.
+      if (slot != null) {
+        widget.lyricsState.setActiveCursorByTap(
+          slot.lineIndex,
+          slot.nodeIndex,
+          slot.slotIndex,
+        );
       }
     });
+
+    if (event.kind == PointerDeviceKind.mouse) {
+      select();
+    } else {
+      _pendingTouch = (
+        pointer: event.pointer,
+        position: event.position,
+        select: select,
+      );
+    }
+  }
+
+  void _finishPendingTouch() {
+    final touch = _pendingTouch;
+    _pendingTouch = null;
+    touch?.select();
+  }
+
+  /// Goes to [time], that of a pressed character, which stays in its place.
+  void _seekToPressed(Duration time) {
+    _finishPendingTouch();
+    final player = widget.mediaPlayer;
+    if (player == null) return;
+    final wasPlaying = player.isPlaying;
+    _handlePress(() => player.seek(time));
+    _shownLine = _currentActiveLine;
+    _restartFollowDelay();
+    if (wasPlaying) {
+      player.play();
+    } else {
+      player.pause();
+    }
   }
 
   void _scrollToLine(int lineIdx, double targetAlignment) {
     if (!_scrollController.hasClients) return;
+    _shownLine = lineIdx;
 
     final key = _lineKeys[lineIdx];
     final context = key?.currentContext;
@@ -500,6 +652,19 @@ class _LyricsEditorState extends State<LyricsEditor> {
         _horizontalViewportKey.currentContext?.findRenderObject() as RenderBox?;
     if (activeBox == null || viewportBox == null) return;
 
+    final verticalBox =
+        _verticalViewportKey.currentContext?.findRenderObject() as RenderBox?;
+    if (verticalBox != null && _shownLine != cursor.lineIndex) {
+      final top = activeBox.localToGlobal(Offset.zero, ancestor: verticalBox);
+      final bottom = activeBox.localToGlobal(
+        Offset(0, activeBox.size.height),
+        ancestor: verticalBox,
+      );
+      if (top.dy < 0 || bottom.dy > verticalBox.size.height) {
+        _scrollToLine(cursor.lineIndex, 0.3);
+      }
+    }
+
     const leftVisibilityPadding = 48.0;
     final viewportLeft = viewportBox.localToGlobal(Offset.zero).dx;
     final viewportRight = viewportLeft + viewportBox.size.width;
@@ -543,11 +708,20 @@ class _LyricsEditorState extends State<LyricsEditor> {
 
   void _handleScalePointerDown(PointerDownEvent event) {
     _scalePointers[event.pointer] = event.localPosition;
-    if (_scalePointers.length == 2) _beginPointerScale();
+    if (_scalePointers.length == 2) {
+      _pendingTouch = null;
+      _beginPointerScale();
+    }
   }
 
   void _handleScalePointerMove(PointerMoveEvent event) {
     if (!_scalePointers.containsKey(event.pointer)) return;
+    final touch = _pendingTouch;
+    if (touch != null &&
+        touch.pointer == event.pointer &&
+        (event.position - touch.position).distance > kTouchSlop) {
+      _pendingTouch = null;
+    }
     _scalePointers[event.pointer] = event.localPosition;
     final startDistance = _pinchStartDistance;
     if (_scalePointers.length < 2 || startDistance == null) return;
@@ -560,6 +734,15 @@ class _LyricsEditorState extends State<LyricsEditor> {
   void _handleScalePointerEnd(PointerEvent event) {
     _scalePointers.remove(event.pointer);
     if (_scalePointers.length < 2) _pinchStartDistance = null;
+    if (_pendingTouch?.pointer == event.pointer) {
+      if (event is PointerCancelEvent) {
+        _pendingTouch = null;
+      } else {
+        _finishPendingTouch();
+      }
+    }
+    // The next line may have begun during the press.
+    if (!_isUserScrolling) _restartFollowDelay();
   }
 
   void _beginPointerScale() {
@@ -600,6 +783,7 @@ class _LyricsEditorState extends State<LyricsEditor> {
         (_pinchStartVerticalOffset + _pinchFocalPoint.dy) * ratio -
         _pinchFocalPoint.dy;
     final revision = ++_scaleRevision;
+    _shownLine = null;
     _restartFollowDelay();
     _lyricsScale.value = nextScale;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -622,12 +806,15 @@ class _LyricsEditorState extends State<LyricsEditor> {
 
   Duration? _getLineStartTime(LyricLine line) {
     for (final node in line.nodes) {
-      if (node is LyricTimeTag) {
-        return _parseTime(node.time);
-      } else if (node is LyricRuby) {
-        for (final rn in node.rubyNodes) {
-          if (rn is LyricTimeTag) return _parseTime(rn.time);
-        }
+      // The first check may have no time yet.
+      final tags = switch (node) {
+        LyricTimeTag() => [node],
+        LyricRuby() => node.rubyNodes.whereType<LyricTimeTag>(),
+        _ => const <LyricTimeTag>[],
+      };
+      for (final tag in tags) {
+        final time = _parseTime(tag.time);
+        if (time != null) return time;
       }
     }
     return null;
@@ -1313,50 +1500,29 @@ class _LyricsEditorState extends State<LyricsEditor> {
 
     final bool isMobile = Platform.isAndroid || Platform.isIOS;
 
+    final canSeek = globalStartTime != null;
+    // The frame takes its room from the padding, so that the characters stay
+    // where they are when one is selected.
+    final hasFrame = isSelected || isActiveCursorNode;
+
     return Listener(
-      onPointerDown: (_) {
-        widget.lyricsState.setSelection(
-          cell.lineIndex,
-          cell.nodeIndex,
-          cell.charOffset,
-          cell.tagNodeIndex,
-          cell.text.length,
-        );
-      },
+      onPointerDown: (event) => _handleCellPointerDown(event, cell),
       child: GestureDetector(
-        onDoubleTap: (!isMobile && globalStartTime != null)
-            ? () {
-                final wasPlaying = widget.mediaPlayer?.isPlaying ?? false;
-                widget.mediaPlayer?.seek(globalStartTime);
-                if (wasPlaying) {
-                  widget.mediaPlayer?.play();
-                } else {
-                  widget.mediaPlayer?.pause();
-                }
-              }
+        onDoubleTap: !isMobile && canSeek
+            ? () => _seekToPressed(globalStartTime)
             : null,
-        onLongPress: (globalStartTime != null)
-            ? () {
-                final wasPlaying = widget.mediaPlayer?.isPlaying ?? false;
-                widget.mediaPlayer?.seek(globalStartTime);
-                if (wasPlaying) {
-                  widget.mediaPlayer?.play();
-                } else {
-                  widget.mediaPlayer?.pause();
-                }
-              }
-            : null,
+        onLongPress: canSeek ? () => _seekToPressed(globalStartTime) : null,
         child: Container(
           decoration: BoxDecoration(
-            color: (isSelected || isActiveCursorNode)
-                ? cs.primary.withAlpha(30)
-                : Colors.transparent,
+            color: hasFrame ? cs.primary.withAlpha(30) : Colors.transparent,
             borderRadius: BorderRadius.circular(4),
-            border: (isSelected || isActiveCursorNode)
+            border: hasFrame
                 ? Border.all(color: cs.primary.withAlpha(120), width: 1)
                 : null,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 2),
+          padding: hasFrame
+              ? const EdgeInsets.symmetric(vertical: 1)
+              : const EdgeInsets.symmetric(horizontal: 1, vertical: 2),
           child: IntrinsicWidth(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -1423,11 +1589,14 @@ class _LyricsEditorState extends State<LyricsEditor> {
 
                         return Listener(
                           onPointerDown: (_) {
-                            widget.lyricsState.setActiveCursorByTap(
-                              cell.lineIndex,
-                              slotTarget?.nodeIndex ?? cell.nodeIndex,
-                              slotTarget?.slotIndex ?? slotIdx,
-                            );
+                            _pressedSlot =
+                                slotTarget ??
+                                TaggingSlot(
+                                  lineIndex: cell.lineIndex,
+                                  nodeIndex: cell.nodeIndex,
+                                  slotIndex: slotIdx,
+                                  isRuby: cell.ruby != null,
+                                );
                           },
                           child: Container(
                             margin: const EdgeInsets.only(right: 2),
@@ -1587,12 +1756,7 @@ class _LyricsEditorState extends State<LyricsEditor> {
 
       return Text(
         cell.text,
-        style: TextStyle(
-          fontSize: 24,
-          height: 1.1,
-          color: charColor,
-          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-        ),
+        style: TextStyle(fontSize: 24, height: 1.1, color: charColor),
       );
     }
 
