@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'ass_preview_screen.dart';
+import 'singer_avatar_library_screen.dart';
 
 import '../services/font_service.dart';
 import '../services/font_library_service.dart';
@@ -479,19 +480,39 @@ class _AssExportScreenState extends State<AssExportScreen> {
             ),
             child: Align(
               alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildColorSection(),
-                    const SizedBox(height: 24),
-                    _buildTypographySection(),
-                    const SizedBox(height: 24),
-                    _buildLayoutSection(),
-                  ],
-                ),
-              ),
+              child: constraints.maxWidth < _twoColumnWidth
+                  ? ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 680),
+                      child: _buildColumn([
+                        _buildColorSection(),
+                        _buildSingerSection(),
+                        _buildTypographySection(),
+                        _buildLayoutSection(),
+                        _buildEffectSection(),
+                      ]),
+                    )
+                  : ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1240),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _buildColumn([
+                              _buildColorSection(),
+                              _buildSingerSection(),
+                              _buildEffectSection(),
+                            ]),
+                          ),
+                          const SizedBox(width: 24),
+                          Expanded(
+                            child: _buildColumn([
+                              _buildTypographySection(),
+                              _buildLayoutSection(),
+                            ]),
+                          ),
+                        ],
+                      ),
+                    ),
             ),
           );
         },
@@ -517,11 +538,24 @@ class _AssExportScreenState extends State<AssExportScreen> {
 
   static const double _cardRadius = 24;
 
+  /// Page width from which the sections stand in two columns.
+  static const double _twoColumnWidth = 1000;
+
   /// Radius of surfaces nested in a card (card radius minus its 8 px inset).
   static const double _innerRadius = 16;
 
   InputDecorationTheme get _fieldDecorationTheme => InputDecorationTheme(
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+  );
+
+  Widget _buildColumn(List<Widget> sections) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (index, section) in sections.indexed) ...[
+        if (index > 0) const SizedBox(height: 24),
+        section,
+      ],
+    ],
   );
 
   Widget _buildColorSection() {
@@ -635,22 +669,6 @@ class _AssExportScreenState extends State<AssExportScreen> {
           title: context.l10n.japaneseLyricsFont,
           subtitle: '$_fontDisplayName · $_fontStyleName',
           onTap: _showFontLibraryPicker,
-          trailing: widget.onManageFonts == null
-              ? null
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      onPressed: widget.onManageFonts,
-                      icon: const Icon(Icons.settings_outlined),
-                      tooltip: context.l10n.manageFonts,
-                    ),
-                    Icon(
-                      Icons.chevron_right,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ],
-                ),
         ),
         _buildDivider(),
         _buildSettingTile(
@@ -661,13 +679,10 @@ class _AssExportScreenState extends State<AssExportScreen> {
               : '${latinFont.displayName} · ${latinFont.styleName}',
           onTap: () => _showFontLibraryPicker(latin: true),
         ),
-        _buildDivider(),
-        _buildSwitchSetting(
-          icon: Icons.format_bold,
-          title: context.l10n.bold,
-          value: _isBold,
-          onChanged: (value) => setState(() => _isBold = value),
-        ),
+        if (widget.onManageFonts != null) ...[
+          _buildDivider(),
+          _buildFontLibraryTile(),
+        ],
         _buildDivider(),
         _buildSettingTile(
           icon: Icons.format_size,
@@ -678,6 +693,13 @@ class _AssExportScreenState extends State<AssExportScreen> {
             _outlineWidth.toInt(),
           ),
           onTap: _showTypographySettingsDialog,
+        ),
+        _buildDivider(),
+        _buildSwitchSetting(
+          icon: Icons.format_bold,
+          title: context.l10n.bold,
+          value: _isBold,
+          onChanged: (value) => setState(() => _isBold = value),
         ),
         _buildDivider(),
         _buildSliderSetting(
@@ -711,14 +733,6 @@ class _AssExportScreenState extends State<AssExportScreen> {
           ),
         ],
         _buildDivider(),
-        _buildSwitchSetting(
-          icon: Icons.gradient,
-          title: context.l10n.fadeLyricLines,
-          value: _pageState._fadeLyricLines,
-          onChanged: (value) =>
-              setState(() => _pageState._fadeLyricLines = value),
-        ),
-        _buildDivider(),
         _buildSliderSetting(
           icon: Icons.width_normal_outlined,
           title: context.l10n.horizontalMargin,
@@ -729,6 +743,21 @@ class _AssExportScreenState extends State<AssExportScreen> {
           divisions: 60,
           onChanged: (value) =>
               setState(() => _horizontalMargin = value.toInt()),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEffectSection() {
+    return _buildSection(
+      title: context.l10n.effectSettings,
+      children: [
+        _buildSwitchSetting(
+          icon: Icons.gradient,
+          title: context.l10n.fadeLyricLines,
+          value: _pageState._fadeLyricLines,
+          onChanged: (value) =>
+              setState(() => _pageState._fadeLyricLines = value),
         ),
         _buildDivider(),
         _buildSliderSetting(
@@ -741,6 +770,18 @@ class _AssExportScreenState extends State<AssExportScreen> {
           divisions: 55,
           onChanged: (value) => setState(() => _interludeThreshold = value),
         ),
+      ],
+    );
+  }
+
+  /// How singers are marked besides their colors.
+  Widget _buildSingerSection() {
+    return _buildSection(
+      title: context.l10n.singerSettings,
+      children: [
+        _buildSingerIconTile(),
+        _buildDivider(),
+        _buildSingerIconLibraryTile(),
         _buildDivider(),
         _buildSwitchSetting(
           icon: Icons.label_outline,
@@ -749,8 +790,6 @@ class _AssExportScreenState extends State<AssExportScreen> {
           onChanged: (value) =>
               setState(() => _showSingerPrefixesInAss = value),
         ),
-        _buildDivider(),
-        _buildSingerIconTile(),
       ],
     );
   }
@@ -779,6 +818,46 @@ class _AssExportScreenState extends State<AssExportScreen> {
       );
     },
   );
+
+  Widget _buildSingerIconLibraryTile() => ListenableBuilder(
+    listenable: widget.avatarLibrary,
+    builder: (context, _) {
+      final count = widget.avatarLibrary.assets.length;
+      return _buildSettingTile(
+        icon: Icons.photo_library_outlined,
+        title: context.l10n.singerIconLibrary,
+        subtitle: count == 0
+            ? context.l10n.libraryIsEmpty
+            : context.l10n.libraryItemCount(count),
+        onTap: _openSingerIconLibrary,
+      );
+    },
+  );
+
+  Widget _buildFontLibraryTile() => ListenableBuilder(
+    listenable: widget.fontLibrary,
+    builder: (context, _) {
+      final count = widget.fontLibrary.assets.length;
+      return _buildSettingTile(
+        icon: Icons.folder_outlined,
+        title: context.l10n.fontLibrary,
+        subtitle: count == 0
+            ? context.l10n.libraryIsEmpty
+            : context.l10n.libraryItemCount(count),
+        onTap: widget.onManageFonts,
+      );
+    },
+  );
+
+  void _openSingerIconLibrary() {
+    _commitSingerNames();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (context) =>
+            SingerAvatarLibraryScreen(library: widget.avatarLibrary),
+      ),
+    );
+  }
 
   Future<void> _showSingerIconSheet() async {
     _commitSingerNames();

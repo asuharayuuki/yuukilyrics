@@ -190,7 +190,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assExport => 'ASS 导出';
 
   @override
-  String get assetLibrary => '素材库';
+  String get singerIconLibrary => '歌手图标库';
 
   @override
   String get fontLibrary => '字体库';
@@ -449,6 +449,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get screenSettings => '画面';
 
   @override
+  String get singerSettings => '歌手';
+
+  @override
+  String get effectSettings => '显示效果';
+
+  @override
   String get horizontalMargin => '左右余白';
 
   @override
@@ -465,6 +471,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get manageFonts => '管理字体';
+
+  @override
+  String get libraryIsEmpty => '尚未添加';
+
+  @override
+  String libraryItemCount(Object count) {
+    return '已添加 $count 个';
+  }
 
   @override
   String get replaceExistingFont => '替换现有字体';
@@ -903,7 +917,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportEscapePod => '导出逃生舱';
 
   @override
-  String get exportEscapePodDescription => '将当前素材库保存为 ZIP 文件';
+  String get exportEscapePodDescription => '将当前的库内容保存为 ZIP 文件';
 
   @override
   String get importEscapePod => '导入逃生舱';

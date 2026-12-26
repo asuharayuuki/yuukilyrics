@@ -29,7 +29,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'ass_export_screen.dart';
 import 'font_library_screen.dart';
-import 'singer_avatar_library_screen.dart';
 import '../services/ass_exporter.dart';
 import '../services/font_library_service.dart';
 import '../services/singer_avatar_library_service.dart';
@@ -1205,7 +1204,7 @@ class _MainScreenState extends State<MainScreen> {
     return NavigationDrawer(
       selectedIndex: _selectedPageIndex,
       onDestinationSelected: (int index) async {
-        if (index == 3) {
+        if (index == 2) {
           Navigator.pop(context); // close drawer
           _showAboutDialog(context);
         } else {
@@ -1234,10 +1233,6 @@ class _MainScreenState extends State<MainScreen> {
         NavigationDrawerDestination(
           icon: const Icon(Icons.movie_creation),
           label: Text(context.l10n.assExport),
-        ),
-        NavigationDrawerDestination(
-          icon: const Icon(Icons.photo_library_outlined),
-          label: Text(context.l10n.assetLibrary),
         ),
         const Divider(),
         NavigationDrawerDestination(
@@ -1268,10 +1263,6 @@ class _MainScreenState extends State<MainScreen> {
           onManageFonts: _openFontLibrary,
           onExport: _onExport,
           onExportVideo: _onExportVideo,
-        ),
-        2 => SingerAvatarLibraryScreen(
-          drawer: _buildDrawer(context),
-          library: _avatarLibrary,
         ),
         _ => _buildTimingScreen(context),
       },

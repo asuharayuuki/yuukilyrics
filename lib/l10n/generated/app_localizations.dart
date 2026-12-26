@@ -404,11 +404,11 @@ abstract class AppLocalizations {
   /// **'ASS 出力'**
   String get assExport;
 
-  /// No description provided for @assetLibrary.
+  /// No description provided for @singerIconLibrary.
   ///
   /// In ja, this message translates to:
-  /// **'素材ライブラリ'**
-  String get assetLibrary;
+  /// **'歌手アイコンライブラリ'**
+  String get singerIconLibrary;
 
   /// No description provided for @fontLibrary.
   ///
@@ -870,6 +870,18 @@ abstract class AppLocalizations {
   /// **'画面'**
   String get screenSettings;
 
+  /// No description provided for @singerSettings.
+  ///
+  /// In ja, this message translates to:
+  /// **'歌手'**
+  String get singerSettings;
+
+  /// No description provided for @effectSettings.
+  ///
+  /// In ja, this message translates to:
+  /// **'表示効果'**
+  String get effectSettings;
+
   /// No description provided for @horizontalMargin.
   ///
   /// In ja, this message translates to:
@@ -905,6 +917,18 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'フォントを管理'**
   String get manageFonts;
+
+  /// No description provided for @libraryIsEmpty.
+  ///
+  /// In ja, this message translates to:
+  /// **'未登録'**
+  String get libraryIsEmpty;
+
+  /// No description provided for @libraryItemCount.
+  ///
+  /// In ja, this message translates to:
+  /// **'{count} 件登録済み'**
+  String libraryItemCount(Object count);
 
   /// No description provided for @replaceExistingFont.
   ///

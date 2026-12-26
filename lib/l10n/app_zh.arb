@@ -53,7 +53,7 @@
   "license": "许可证",
   "timingEditor": "时间标签编辑",
   "assExport": "ASS 导出",
-  "assetLibrary": "素材库",
+  "singerIconLibrary": "歌手图标库",
   "fontLibrary": "字体库",
   "aboutApp": "关于应用",
   "checkForUpdates": "检查更新",
@@ -136,12 +136,17 @@
   "textStyleSummary": "{fontSize} px · {letterSpacing} · 装饰 {decorationWidth} px",
   "blur": "模糊等级",
   "screenSettings": "画面",
+  "singerSettings": "歌手",
+  "effectSettings": "显示效果",
   "horizontalMargin": "左右余白",
   "interludeCountdown": "间奏倒计时",
   "showLinePrefix": "显示行首字符",
   "chooseFont": "选择字体",
   "importFont": "添加字体",
   "manageFonts": "管理字体",
+  "libraryIsEmpty": "尚未添加",
+  "libraryItemCount": "已添加 {count} 个",
+  "@libraryItemCount": {"placeholders": {"count": {}}},
   "replaceExistingFont": "替换现有字体",
   "replaceFontQuestion": "“{name}”已经导入。要替换吗？",
   "fontImported": "字体已添加",
@@ -274,7 +279,7 @@
   ,"escapePod": "逃生舱"
   ,"escapePodDescription": "将字体、歌手头像和配色方案打包为可在其他平台恢复的 ZIP。"
   ,"exportEscapePod": "导出逃生舱"
-  ,"exportEscapePodDescription": "将当前素材库保存为 ZIP 文件"
+  ,"exportEscapePodDescription": "将当前的库内容保存为 ZIP 文件"
   ,"importEscapePod": "导入逃生舱"
   ,"importEscapePodDescription": "更新同名项目，并追加其他项目"
   ,"preparingEscapePod": "正在准备逃生舱…"

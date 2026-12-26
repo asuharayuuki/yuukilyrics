@@ -190,7 +190,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get assExport => 'ASS 出力';
 
   @override
-  String get assetLibrary => '素材ライブラリ';
+  String get singerIconLibrary => '歌手アイコンライブラリ';
 
   @override
   String get fontLibrary => 'フォントライブラリ';
@@ -449,6 +449,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get screenSettings => '画面';
 
   @override
+  String get singerSettings => '歌手';
+
+  @override
+  String get effectSettings => '表示効果';
+
+  @override
   String get horizontalMargin => '左右余白';
 
   @override
@@ -465,6 +471,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get manageFonts => 'フォントを管理';
+
+  @override
+  String get libraryIsEmpty => '未登録';
+
+  @override
+  String libraryItemCount(Object count) {
+    return '$count 件登録済み';
+  }
 
   @override
   String get replaceExistingFont => '既存のフォントを置き換える';

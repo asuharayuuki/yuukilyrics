@@ -9,14 +9,9 @@ import '../services/singer_avatar_library_service.dart';
 import '../l10n/l10n.dart';
 
 class SingerAvatarLibraryScreen extends StatefulWidget {
-  final Widget? drawer;
   final SingerAvatarLibraryService library;
 
-  const SingerAvatarLibraryScreen({
-    super.key,
-    this.drawer,
-    required this.library,
-  });
+  const SingerAvatarLibraryScreen({super.key, required this.library});
 
   @override
   State<SingerAvatarLibraryScreen> createState() =>
@@ -27,7 +22,11 @@ class _SingerAvatarLibraryScreenState extends State<SingerAvatarLibraryScreen> {
   @override
   void initState() {
     super.initState();
-    widget.library.refresh();
+    // The export page below shows the library too, and cannot be told of a
+    // change while this page is being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.library.refresh();
+    });
   }
 
   Future<String?> _askSingerName({
@@ -199,18 +198,8 @@ class _SingerAvatarLibraryScreenState extends State<SingerAvatarLibraryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      drawer: widget.drawer,
       appBar: AppBar(
-        leading: widget.drawer == null
-            ? null
-            : Builder(
-                builder: (context) => IconButton(
-                  onPressed: () => Scaffold.of(context).openDrawer(),
-                  icon: const Icon(Icons.menu),
-                  tooltip: context.l10n.openNavigationMenu,
-                ),
-              ),
-        title: Text(context.l10n.assetLibrary),
+        title: Text(context.l10n.singerIconLibrary),
         actions: [
           IconButton(
             onPressed: widget.library.refresh,

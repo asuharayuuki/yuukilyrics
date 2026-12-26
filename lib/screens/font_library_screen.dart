@@ -20,7 +20,11 @@ class _FontLibraryScreenState extends State<FontLibraryScreen> {
   @override
   void initState() {
     super.initState();
-    widget.library.refresh();
+    // The export page below shows the library too, and cannot be told of a
+    // change while this page is being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.library.refresh();
+    });
   }
 
   Future<void> _importFont() async {

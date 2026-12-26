@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:yuukilyrics/l10n/generated/app_localizations.dart';
 import 'package:yuukilyrics/parser/lrc_parser.dart';
 import 'package:yuukilyrics/screens/ass_export_screen.dart';
+import 'package:yuukilyrics/screens/singer_avatar_library_screen.dart';
 import 'package:yuukilyrics/services/ass_exporter.dart';
 import 'package:yuukilyrics/services/color_preset_library_service.dart';
 import 'package:yuukilyrics/services/font_library_service.dart';
@@ -265,6 +266,17 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(find.text('表示する（2人中1人）'), findsOneWidget);
+
+    // The icon files are managed on a page of their own.
+    await tester.ensureVisible(find.text('歌手アイコンライブラリ'));
+    expect(find.text('2 件登録済み'), findsOneWidget);
+    await tester.tap(find.text('歌手アイコンライブラリ'));
+    await settle();
+    expect(find.byType(SingerAvatarLibraryScreen), findsOneWidget);
+    expect(find.text('別のアイコン'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await settle();
+    expect(find.byType(SingerAvatarLibraryScreen), findsNothing);
 
     await openMenu();
     expect(find.text('「A」（名前が一致）'), findsOneWidget);
