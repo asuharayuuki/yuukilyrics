@@ -77,6 +77,38 @@ void main() {
     await library.load();
     expect(names(), ['A', 'a']);
   });
+
+  test('loads and saves at the same time lose no preset', () async {
+    await library.save(_preset('old'));
+    final expected = ['old'];
+    for (var i = 0; i < 50; i++) {
+      expected.add('$i');
+      await Future.wait([
+        library.load(),
+        library.save(_preset('$i')),
+        library.load(),
+      ]);
+      expect(names(), expected);
+    }
+    await library.load();
+    expect(names(), expected);
+  });
+
+  test('a failed load does not block later operations', () async {
+    await file.writeAsBytes([0xFF, 0x81]);
+    await expectLater(library.load(), throwsFormatException);
+    await file.writeAsString('| ok | $_colors\n');
+    await library.save(_preset('new'));
+    expect(names(), ['ok', 'new']);
+  });
+
+  test('a save that was cut short does not lose the presets', () async {
+    await File('${file.path}.bak.1').writeAsString('| older | $_colors\n');
+    await File('${file.path}.bak.20').writeAsString('| newer | $_colors\n');
+    await library.load();
+    expect(names(), ['newer']);
+    expect(await file.exists(), isTrue);
+  });
 }
 
 class _Library extends ColorPresetLibraryService {

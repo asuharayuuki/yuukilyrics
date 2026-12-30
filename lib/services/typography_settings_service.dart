@@ -278,6 +278,7 @@ class TypographySettingsService {
     required TypographySettingsData fallback,
   }) async {
     final file = File(await getFilePath());
+    await AtomicFileWriter.restoreInterrupted(file);
     if (!await file.exists()) return null;
     final decoded = jsonDecode(await file.readAsString());
     if (decoded is! Map<String, dynamic>) return null;

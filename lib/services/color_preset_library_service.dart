@@ -32,6 +32,17 @@ class ColorPresetLibraryService extends ChangeNotifier {
   /// would replace the presets in the file.
   bool _isLoaded = false;
 
+  /// The last of the operations on the file, which run one after another. A
+  /// load during a save would bring back the presets from before it.
+  Future<void> _lastOperation = Future.value();
+
+  Future<T> _inOrder<T>(Future<T> Function() operation) {
+    final result = _lastOperation.then((_) => operation());
+    // A failed operation must not keep later ones from running.
+    _lastOperation = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
   List<ColorPresetAsset> get presets => List.unmodifiable(_presets);
   List<ColorPresetAsset> get activePresets => List.unmodifiable(_activePresets);
   List<ColorPresetAsset> get exportablePresets {
@@ -81,9 +92,12 @@ class ColorPresetLibraryService extends ChangeNotifier {
 
   /// Reads the file, which the user may have edited by hand. When it cannot
   /// be read this throws, and nothing is written over it.
-  Future<void> load() async {
+  Future<void> load() => _inOrder(_load);
+
+  Future<void> _load() async {
     _isLoaded = false;
     final file = File(await getFilePath());
+    await AtomicFileWriter.restoreInterrupted(file);
     if (!await file.exists()) {
       _presets.clear();
       _unreadLines.clear();
@@ -107,25 +121,28 @@ class ColorPresetLibraryService extends ChangeNotifier {
   Future<String> _readText(File file) async =>
       TextFileDecoder.decode(await file.readAsBytes()).text;
 
-  Future<String> readMarkdown() async {
-    await load();
+  Future<String> readMarkdown() => _inOrder(() async {
+    await _load();
     if (_presets.isEmpty && _unreadLines.isEmpty) return '';
     return _readText(File(await getFilePath()));
-  }
+  });
 
-  Future<String> exportMarkdown() async {
-    await load();
+  Future<String> exportMarkdown() => _inOrder(() async {
+    await _load();
     return _serialize(exportablePresets);
-  }
+  });
 
-  Future<int> importMarkdown(String markdown) async {
-    await load();
+  Future<int> importMarkdown(String markdown) => _inOrder(() async {
+    await _load();
     final parsed = _parseMarkdown(markdown);
-    await saveAll(parsed.presets);
+    await _saveAll(parsed.presets);
     return parsed.presets.length;
-  }
+  });
 
-  Future<ColorPresetAsset> save(ColorPresetAsset preset) async {
+  Future<ColorPresetAsset> save(ColorPresetAsset preset) =>
+      _inOrder(() => _save(preset));
+
+  Future<ColorPresetAsset> _save(ColorPresetAsset preset) async {
     final name = preset.name.trim();
     final error = validateName(name);
     if (error != null) throw ArgumentError(error);
@@ -137,7 +154,10 @@ class ColorPresetLibraryService extends ChangeNotifier {
     return normalized;
   }
 
-  Future<void> saveAll(Iterable<ColorPresetAsset> presets) async {
+  Future<void> saveAll(Iterable<ColorPresetAsset> presets) =>
+      _inOrder(() => _saveAll(presets));
+
+  Future<void> _saveAll(Iterable<ColorPresetAsset> presets) async {
     await _ensureLoaded();
     for (final preset in presets) {
       final name = preset.name.trim();
@@ -151,7 +171,10 @@ class ColorPresetLibraryService extends ChangeNotifier {
 
   /// Renames [preset], and the singer in presets for several of them:
   /// renaming `A` to `C` turns `A/B` into `C/B`.
-  Future<void> rename(ColorPresetAsset preset, String newName) async {
+  Future<void> rename(ColorPresetAsset preset, String newName) =>
+      _inOrder(() => _rename(preset, newName));
+
+  Future<void> _rename(ColorPresetAsset preset, String newName) async {
     final name = newName.trim();
     final error = validateName(name);
     if (error != null) throw ArgumentError(error);
@@ -177,7 +200,10 @@ class ColorPresetLibraryService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> delete(ColorPresetAsset preset) async {
+  Future<void> delete(ColorPresetAsset preset) =>
+      _inOrder(() => _delete(preset));
+
+  Future<void> _delete(ColorPresetAsset preset) async {
     await _ensureLoaded();
     _presets.removeWhere(
       (item) => _nameKey(item.name) == _nameKey(preset.name),
@@ -205,7 +231,7 @@ class ColorPresetLibraryService extends ChangeNotifier {
   String _nameKey(String name) => name.trim();
 
   Future<void> _ensureLoaded() async {
-    if (!_isLoaded) await load();
+    if (!_isLoaded) await _load();
   }
 
   void _put(ColorPresetAsset preset) {
