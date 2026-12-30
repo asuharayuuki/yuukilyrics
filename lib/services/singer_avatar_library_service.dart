@@ -56,6 +56,17 @@ class SingerAvatarLibraryService extends ChangeNotifier {
     return refresh;
   }
 
+  /// Scans the folder after a file in it was changed. A scan that is already
+  /// running may have gone past that file, so it does not count.
+  Future<void> _refreshAfterChange() async {
+    try {
+      await _refreshFuture;
+    } catch (_) {
+      // The new scan reports what is still wrong.
+    }
+    await refresh();
+  }
+
   Future<void> _performRefresh() async {
     _isLoading = true;
     _notifyChanged();
@@ -179,7 +190,7 @@ class SingerAvatarLibraryService extends ChangeNotifier {
         // Backup files are ignored by the library scanner.
       }
     }
-    await refresh();
+    await _refreshAfterChange();
   }
 
   Future<void> renameSinger({
@@ -214,7 +225,7 @@ class SingerAvatarLibraryService extends ChangeNotifier {
     } else {
       await File(current.path).rename(target);
     }
-    await refresh();
+    await _refreshAfterChange();
   }
 
   Future<void> deleteAsset(SingerAvatarAsset asset) async {
@@ -222,7 +233,7 @@ class SingerAvatarLibraryService extends ChangeNotifier {
     if (current != null && await File(current.path).exists()) {
       await File(current.path).delete();
     }
-    await refresh();
+    await _refreshAfterChange();
   }
 
   Future<void> _validateImage(File file) async {

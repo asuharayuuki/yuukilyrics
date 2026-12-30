@@ -58,6 +58,17 @@ class FontLibraryService extends ChangeNotifier {
     return refresh;
   }
 
+  /// Scans the folder after a file in it was changed. A scan that is already
+  /// running may have gone past that file, so it does not count.
+  Future<void> _refreshAfterChange() async {
+    try {
+      await _refreshFuture;
+    } catch (_) {
+      // The new scan reports what is still wrong.
+    }
+    await refresh();
+  }
+
   Future<void> _performRefresh() async {
     _isLoading = true;
     _notifyChanged();
@@ -138,11 +149,16 @@ class FontLibraryService extends ChangeNotifier {
       await AtomicFileWriter.install(temporary, File(destinationPath));
       if (existing != null && !p.equals(existing.path, destinationPath)) {
         final oldFile = File(existing.path);
-        if (await oldFile.exists()) await oldFile.delete();
+        // Where case makes no difference, as on macOS, a name that differs
+        // only in case is the file just installed.
+        if (await oldFile.exists() &&
+            !await FileSystemEntity.identical(oldFile.path, destinationPath)) {
+          await oldFile.delete();
+        }
       }
     }
 
-    await refresh();
+    await _refreshAfterChange();
     final imported = _assetsByFileName[_fileNameKey(fileName)];
     if (imported == null) {
       throw const FileSystemException('インポートしたフォントを読み込めませんでした。');
@@ -153,7 +169,7 @@ class FontLibraryService extends ChangeNotifier {
   Future<void> deleteAsset(FontLibraryAsset asset) async {
     final file = File(asset.path);
     if (await file.exists()) await file.delete();
-    await refresh();
+    await _refreshAfterChange();
   }
 
   Future<String> loadPreviewFontFamily({
