@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../l10n/l10n.dart';
 import '../services/lyrics_state_service.dart';
 import '../services/media_player_service.dart';
 
@@ -91,7 +92,14 @@ class _TaggingButtonState extends State<TaggingButton> {
               onTapDown: (_) {
                 if (widget.lyricsState.activeCursor == null) return;
                 // Immediate playback position capture and timestamp recording
-                _tapDownTime = widget.mediaPlayer.position;
+                final position = widget.mediaPlayer.position;
+                if (!widget.lyricsState.canRecordAt(position)) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(context.l10n.taggingTimeTooLate)),
+                  );
+                  return;
+                }
+                _tapDownTime = position;
                 _hapticOnRelease = widget.lyricsState.activeCursorHasEndTag;
                 _lightImpact();
                 widget.lyricsState.recordTimestamp(

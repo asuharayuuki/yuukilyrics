@@ -13,12 +13,18 @@ class LyricTimeTag extends LyricNode {
 
   bool get isEmpty => time.isEmpty;
 
+  /// Whether [d] is early enough for a tag. RhythmicaLyrics reads two digits
+  /// of minutes, so the last time is 99:59:99.
+  static bool canHold(Duration d) => d.inMinutes < 100;
+
   /// Converts duration to mm:ss:xx (hundredths of second) format.
   ///
-  /// Negative durations are clamped to zero: a tag such as `00:-1:-50`
-  /// would not parse back and would silently turn into lyric text.
+  /// Durations that do not fit are clamped: a tag such as `00:-1:-50` or
+  /// `100:00:00` would not parse back and would silently turn into lyric
+  /// text. See [canHold].
   static String formatDuration(Duration d) {
     if (d.isNegative) d = Duration.zero;
+    if (!canHold(d)) d = const Duration(minutes: 100, milliseconds: -10);
     final mm = d.inMinutes.toString().padLeft(2, '0');
     final ss = d.inSeconds.remainder(60).toString().padLeft(2, '0');
     final xx = (d.inMilliseconds.remainder(1000) ~/ 10).toString().padLeft(

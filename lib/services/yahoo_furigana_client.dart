@@ -23,6 +23,47 @@ class YahooFuriganaClient {
 
   const YahooFuriganaClient({this.appId = defaultAppId, this.httpClient});
 
+  /// Yahoo! accepts requests of up to 4 KB, counted in bytes: a Japanese
+  /// character takes three.
+  static const _maxRequestBytes = 4000;
+
+  static String _requestBody(String text) => jsonEncode({
+    'id': 'yuukilyrics',
+    'jsonrpc': '2.0',
+    'method': 'jlp.furiganaservice.furigana',
+    'params': {'q': text, 'grade': 1},
+  });
+
+  /// How much text one request holds, measured with [requestBytesOf].
+  static final int maxTextBytes = _maxRequestBytes - _requestBody('').length;
+
+  /// The bytes [text] takes up in a request, with the line break that
+  /// separates it from the next one.
+  static int requestBytesOf(String text) =>
+      utf8.encode(jsonEncode('$text\n')).length - 2;
+
+  /// Cuts [text] into pieces that each fit into a request, after a space
+  /// where there is one.
+  static List<String> _piecesOf(String text) {
+    final pieces = <String>[];
+    var rest = text;
+    while (requestBytesOf(rest) > maxTextBytes) {
+      var end = 0;
+      var bytes = requestBytesOf('');
+      for (final rune in rest.runes) {
+        final character = String.fromCharCode(rune);
+        bytes += requestBytesOf(character) - requestBytesOf('');
+        if (bytes > maxTextBytes) break;
+        end += character.length;
+      }
+      final space = rest.lastIndexOf(RegExp(r'\s'), end - 1);
+      if (space > 0) end = space + 1;
+      pieces.add(rest.substring(0, end));
+      rest = rest.substring(end);
+    }
+    return pieces..add(rest);
+  }
+
   int _calculateTagCount(String surface, String furigana) {
     if (RegExp(r'^[a-zA-Z0-9]+$').hasMatch(surface)) return 1;
     return splitMorae(furigana).length;
@@ -84,16 +125,19 @@ class YahooFuriganaClient {
   /// Annotates each of [texts] with furigana. Returns one node list per
   /// input, whose concatenated surface equals the input text.
   Future<List<List<LyricNode>>> fetchBatch(List<String> texts) async {
+    final pieces = texts.length == 1 ? _piecesOf(texts.single) : texts;
+    if (pieces.length > texts.length) {
+      return [
+        [
+          for (final piece in pieces) ...(await fetchBatch([piece])).single,
+        ],
+      ];
+    }
+
     final joinedText = texts.join('\n');
     final url = Uri.parse(
       'https://jlp.yahooapis.jp/FuriganaService/V2/furigana',
     );
-    final requestBody = {
-      "id": "yuukilyrics",
-      "jsonrpc": "2.0",
-      "method": "jlp.furiganaservice.furigana",
-      "params": {"q": joinedText, "grade": 1},
-    };
 
     final post = httpClient?.post ?? http.post;
     final response = await post(
@@ -102,7 +146,7 @@ class YahooFuriganaClient {
         'Content-Type': 'application/json',
         'User-Agent': 'Yahoo AppID: $appId',
       },
-      body: jsonEncode(requestBody),
+      body: _requestBody(joinedText),
     ).timeout(const Duration(seconds: 10));
 
     if (response.statusCode == 200) {

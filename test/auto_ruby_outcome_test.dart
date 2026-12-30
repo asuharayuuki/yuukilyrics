@@ -31,8 +31,8 @@ http.Response _echoReadings(http.Request request) {
 }
 
 void main() {
-  // Each line is long enough that the two land in separate API batches.
-  final firstLine = '漢' * 1500;
+  // Each line fits into one API request, but the two together do not.
+  final firstLine = '漢' * 1200;
   final secondLine = '字' * 1000;
 
   test(
@@ -90,5 +90,47 @@ void main() {
       throwsA(isA<HttpException>()),
     );
     expect(lyrics.rawText, '漢字');
+  });
+
+  // Yahoo! refuses requests over 4 KB, and counts bytes, not characters.
+  group('requests stay within 4 KB', () {
+    Future<(LyricsStateService, List<String>)> annotate(String lrc) async {
+      final lyrics = LyricsStateService()..loadLrcText(lrc);
+      addTearDown(lyrics.dispose);
+      final sent = <String>[];
+      final outcome = await lyrics.autoRubyAndTagDocument(
+        client: _client((request) async {
+          expect(request.bodyBytes.length, lessThanOrEqualTo(4096));
+          sent.add(((jsonDecode(request.body) as Map)['params'] as Map)['q']);
+          return _echoReadings(request);
+        }),
+      );
+      expect(outcome, AutoRubyOutcome.completed);
+      return (lyrics, sent);
+    }
+
+    test('for many short lines', () async {
+      final lines = List.generate(100, (_) => '漢字' * 10);
+      final (lyrics, sent) = await annotate(lines.join('\n'));
+      expect(sent.length, greaterThan(1));
+      expect(sent.join('\n').split('\n'), lines);
+      expect(lyrics.plainText, lines.join('\n'));
+    });
+
+    test('for one line that is too long by itself', () async {
+      final line = [for (var i = 0; i < 30; i++) '漢字' * 50].join(' ');
+      final (lyrics, sent) = await annotate(line);
+      expect(sent.length, greaterThan(1));
+      expect(sent.join(), line);
+      expect(sent.take(sent.length - 1), everyElement(endsWith(' ')));
+      expect(lyrics.plainText, line);
+    });
+
+    test('for a long line without spaces', () async {
+      final line = '𠮷漢' * 1000;
+      final (lyrics, sent) = await annotate(line);
+      expect(sent.join(), line);
+      expect(lyrics.plainText, line);
+    });
   });
 }

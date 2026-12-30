@@ -286,9 +286,17 @@ class _ToolbarAreaState extends State<ToolbarArea> {
                               // Entering mode: pause playback
                               widget.mediaPlayer.pause();
                             }
-                            widget.lyricsState.toggleGlobalTimeShiftMode(
-                              widget.mediaPlayer.position,
-                            );
+                            final isShifted = widget.lyricsState
+                                .toggleGlobalTimeShiftMode(
+                                  widget.mediaPlayer.position,
+                                );
+                            if (!isShifted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(context.l10n.timeShiftTooLate),
+                                ),
+                              );
+                            }
                           },
                         );
                       },

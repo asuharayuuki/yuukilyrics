@@ -908,6 +908,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lineColoringFailed => '選択文字の前に行頭文字を挿入できませんでした';
 
   @override
+  String get taggingTimeTooLate => '99分59秒99より後の時刻は打刻できません';
+
+  @override
+  String get timeShiftTooLate => '99分59秒99を超えるタイムタグができるため、時刻を変更しませんでした';
+
+  @override
   String get escapePod => 'エスケープポッド';
 
   @override

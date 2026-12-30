@@ -34,6 +34,30 @@ void main() {
     expect(service.rawText, '[60:00:10]歌詞');
   });
 
+  // RhythmicaLyrics reads two digits of minutes; `[100:00:00]` is lyric text.
+  test('a shift past the last writable time changes nothing', () {
+    const source = '[00:01:00]歌{詞|[1|99:59:50]し}';
+    final service = LyricsStateService()..loadLrcText(source);
+    addTearDown(service.dispose);
+
+    expect(service.shiftAllTimestamps(1000), isFalse);
+    expect(service.rawText, source);
+    expect(service.shiftAllTimestamps(490), isTrue);
+    expect(service.rawText, '[00:01:49]歌{詞|[1|99:59:99]し}');
+  });
+
+  test('a press past the last writable time is not recorded', () {
+    final service = LyricsStateService()..loadLrcText('[1]歌[1]詞');
+    addTearDown(service.dispose);
+    service.startTagging();
+
+    const late = Duration(minutes: 100, seconds: 5);
+    expect(service.canRecordAt(late), isFalse);
+    service.recordTimestamp(late);
+    expect(service.rawText, '[1]歌[1]詞');
+    expect(service.activeCursor!.nodeIndex, 0);
+  });
+
   group('the tagging cursor follows its syllable across edits', () {
     LyricsStateService taggingAt(String lrc, int taps) {
       final service = LyricsStateService()..loadLrcText(lrc);

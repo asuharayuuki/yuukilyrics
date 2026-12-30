@@ -1656,6 +1656,18 @@ abstract class AppLocalizations {
   /// **'選択文字の前に行頭文字を挿入できませんでした'**
   String get lineColoringFailed;
 
+  /// No description provided for @taggingTimeTooLate.
+  ///
+  /// In ja, this message translates to:
+  /// **'99分59秒99より後の時刻は打刻できません'**
+  String get taggingTimeTooLate;
+
+  /// No description provided for @timeShiftTooLate.
+  ///
+  /// In ja, this message translates to:
+  /// **'99分59秒99を超えるタイムタグができるため、時刻を変更しませんでした'**
+  String get timeShiftTooLate;
+
   /// No description provided for @escapePod.
   ///
   /// In ja, this message translates to:

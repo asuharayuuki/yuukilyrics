@@ -320,6 +320,8 @@
   ,"@applyLineColor": {"placeholders": {"name": {}}}
   ,"selectLyricLineFirst": "先に歌詞の文字を選択してください"
   ,"lineColoringFailed": "選択文字の前に行頭文字を挿入できませんでした"
+  ,"taggingTimeTooLate": "99分59秒99より後の時刻は打刻できません"
+  ,"timeShiftTooLate": "99分59秒99を超えるタイムタグができるため、時刻を変更しませんでした"
   ,"escapePod": "エスケープポッド"
   ,"escapePodDescription": "フォント、歌手アイコン、配色を、他のプラットフォームでも復元できる ZIP にまとめます。"
   ,"exportEscapePod": "エスケープポッドを出力"

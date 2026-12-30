@@ -908,6 +908,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lineColoringFailed => '无法在选中字符前插入行首文字';
 
   @override
+  String get taggingTimeTooLate => '无法记录晚于 99 分 59 秒 99 的时间';
+
+  @override
+  String get timeShiftTooLate => '有时间标签会超过 99 分 59 秒 99，因此未调整时间';
+
+  @override
   String get escapePod => '逃生舱';
 
   @override

@@ -276,6 +276,8 @@
   ,"@applyLineColor": {"placeholders": {"name": {}}}
   ,"selectLyricLineFirst": "请先选择歌词字符"
   ,"lineColoringFailed": "无法在选中字符前插入行首文字"
+  ,"taggingTimeTooLate": "无法记录晚于 99 分 59 秒 99 的时间"
+  ,"timeShiftTooLate": "有时间标签会超过 99 分 59 秒 99，因此未调整时间"
   ,"escapePod": "逃生舱"
   ,"escapePodDescription": "将字体、歌手头像和配色方案打包为可在其他平台恢复的 ZIP。"
   ,"exportEscapePod": "导出逃生舱"

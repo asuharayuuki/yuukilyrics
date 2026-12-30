@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show StringCharacters;
 
@@ -103,9 +105,22 @@ class LyricsStateService extends ChangeNotifier {
     return Duration(milliseconds: ms);
   }
 
-  /// Shift all timestamps in the document by [offsetMs].
-  void shiftAllTimestamps(int offsetMs) {
-    if (_document == null) return;
+  /// Shift all timestamps in the document by [offsetMs]. Returns false, and
+  /// leaves them as they are, when one would no longer fit into a tag.
+  bool shiftAllTimestamps(int offsetMs) {
+    if (_document == null) return true;
+
+    final offset = Duration(milliseconds: offsetMs);
+    final tags = _document!.lines
+        .expand((line) => line.nodes)
+        .expand((node) => node is LyricRuby ? node.rubyNodes : [node])
+        .whereType<LyricTimeTag>();
+    for (final tag in tags) {
+      final current = LyricTimeTag.parseDuration(tag.time);
+      if (current != null && !LyricTimeTag.canHold(current + offset)) {
+        return false;
+      }
+    }
 
     for (final line in _document!.lines) {
       for (final node in line.nodes) {
@@ -139,6 +154,7 @@ class LyricsStateService extends ChangeNotifier {
 
     _syncRawText();
     notifyListeners();
+    return true;
   }
 
   bool _isGlobalTimeShiftMode = false;
@@ -153,7 +169,10 @@ class LyricsStateService extends ChangeNotifier {
     _globalTimeShiftTargetTime = target;
   }
 
-  void toggleGlobalTimeShiftMode(Duration currentPosition) {
+  /// Returns false when leaving the mode did not shift the timestamps, as in
+  /// [shiftAllTimestamps].
+  bool toggleGlobalTimeShiftMode(Duration currentPosition) {
+    var isShifted = true;
     if (_isGlobalTimeShiftMode) {
       if (_globalTimeShiftBaseTime != null &&
           _globalTimeShiftTargetTime != null) {
@@ -161,7 +180,7 @@ class LyricsStateService extends ChangeNotifier {
             _globalTimeShiftTargetTime!.inMilliseconds -
             _globalTimeShiftBaseTime!.inMilliseconds;
         if (offset != 0) {
-          shiftAllTimestamps(offset);
+          isShifted = shiftAllTimestamps(offset);
         }
       }
       _isGlobalTimeShiftMode = false;
@@ -173,6 +192,7 @@ class LyricsStateService extends ChangeNotifier {
       _globalTimeShiftTargetTime = currentPosition;
     }
     notifyListeners();
+    return isShifted;
   }
 
   // ─── Document Loading ──────────────────────────────────────────
@@ -819,8 +839,13 @@ class LyricsStateService extends ChangeNotifier {
         (line.nodes[nextIndex] as LyricTimeTag).type == 10;
   }
 
+  /// Whether a press at [position] can be written as a time tag.
+  bool canRecordAt(Duration position) =>
+      LyricTimeTag.canHold(_applyOffset(position));
+
   void recordTimestamp(Duration position, {bool advance = true}) {
     if (_document == null || _activeCursor == null) return;
+    if (!canRecordAt(position)) return;
     final slot = _activeCursor!;
     final adjusted = _applyOffset(position);
     final timeStr = LyricTimeTag.formatDuration(adjusted);
@@ -1600,10 +1625,15 @@ class LyricsStateService extends ChangeNotifier {
       // Distribute whole morae so a split never cuts `きょ` in half.
       final rubyChars = splitMorae(combinedRubyText);
 
-      int tagsPerChar = baseChars.isEmpty ? 0 : tags.length ~/ baseChars.length;
-      int tagsRemainder = baseChars.isEmpty
+      // The first tag carries the number of checks. Those not timed yet have
+      // no tag of their own.
+      final checkCount = math.max(tags.length, tags.firstOrNull?.type ?? 0);
+      int checksPerChar = baseChars.isEmpty
           ? 0
-          : tags.length % baseChars.length;
+          : checkCount ~/ baseChars.length;
+      int checksRemainder = baseChars.isEmpty
+          ? 0
+          : checkCount % baseChars.length;
       int rubyPerChar = baseChars.isEmpty
           ? 0
           : rubyChars.length ~/ baseChars.length;
@@ -1611,22 +1641,25 @@ class LyricsStateService extends ChangeNotifier {
           ? 0
           : rubyChars.length % baseChars.length;
 
-      int tagIdx = 0;
+      int checkIdx = 0;
       int rubyIdx = 0;
 
       for (int i = 0; i < baseChars.length; i++) {
-        final nodeTagsCount = tagsPerChar + (i < tagsRemainder ? 1 : 0);
+        final nodeCheckCount = checksPerChar + (i < checksRemainder ? 1 : 0);
         final nodeRubyCount = rubyPerChar + (i < rubyRemainder ? 1 : 0);
 
-        final nodeTags = tags.sublist(tagIdx, tagIdx + nodeTagsCount);
+        final nodeTags = tags.skip(checkIdx).take(nodeCheckCount).toList();
         final nodeRuby = rubyChars
             .sublist(rubyIdx, rubyIdx + nodeRubyCount)
             .join();
 
         final newRubyNodes = <LyricNode>[];
-        if (nodeTags.isNotEmpty) {
+        if (nodeCheckCount > 0) {
           newRubyNodes.add(
-            LyricTimeTag(type: nodeTags.length, time: nodeTags[0].time),
+            LyricTimeTag(
+              type: nodeCheckCount,
+              time: nodeTags.firstOrNull?.time ?? '',
+            ),
           );
           if (nodeRuby.isNotEmpty) newRubyNodes.add(LyricText(nodeRuby));
           for (int j = 1; j < nodeTags.length; j++) {
@@ -1644,7 +1677,7 @@ class LyricsStateService extends ChangeNotifier {
           );
         }
 
-        tagIdx += nodeTagsCount;
+        checkIdx += nodeCheckCount;
         rubyIdx += nodeRubyCount;
       }
 
@@ -1798,20 +1831,20 @@ class LyricsStateService extends ChangeNotifier {
       }
     }
 
-    // Batch requests so each stays well below the API's input limit.
-    const maxCharsPerBatch = 2000;
+    // Batch requests so each stays below the API's size limit.
     final batches = <List<_RubyJob>>[];
     var currentBatch = <_RubyJob>[];
-    var currentBatchChars = 0;
+    var currentBatchBytes = 0;
     for (final job in jobs) {
-      if (currentBatchChars + job.text.length > maxCharsPerBatch &&
+      final bytes = YahooFuriganaClient.requestBytesOf(job.text);
+      if (currentBatchBytes + bytes > YahooFuriganaClient.maxTextBytes &&
           currentBatch.isNotEmpty) {
         batches.add(currentBatch);
         currentBatch = [];
-        currentBatchChars = 0;
+        currentBatchBytes = 0;
       }
       currentBatch.add(job);
-      currentBatchChars += job.text.length + 1;
+      currentBatchBytes += bytes;
     }
     if (currentBatch.isNotEmpty) batches.add(currentBatch);
 

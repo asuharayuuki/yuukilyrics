@@ -132,4 +132,22 @@ void main() {
       ['東:とう', '京:きょう'],
     );
   });
+
+  group('splitting a ruby node keeps its checks', () {
+    for (final (source, expected) in [
+      ('{今日|[2]きょう}', '{今|[1]きょ}{日|[1]う}'),
+      ('{東京|[4]とうきょう}', '{東|[2]とう}{京|[2]きょう}'),
+      ('{今日|[2|00:01:00]きょう}', '{今|[1|00:01:00]きょ}{日|[1]う}'),
+      ('{今日|[2|00:01:00]きょ[00:02:00]う}', '{今|[1|00:01:00]きょ}{日|[1|00:02:00]う}'),
+      ('{今日|きょう}', '{今|きょ}{日|う}'),
+    ]) {
+      test(source, () {
+        final state = LyricsStateService()..loadLrcText(source);
+        addTearDown(state.dispose);
+        state.setSelection(0, 0);
+        state.splitSelectedNode();
+        expect(state.rawText, expected);
+      });
+    }
+  });
 }
