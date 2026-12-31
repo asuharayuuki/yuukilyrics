@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yuukilyrics/l10n/generated/app_localizations.dart';
 import 'package:yuukilyrics/models/lyric_ast.dart';
+import 'package:yuukilyrics/parser/lrc_parser.dart';
 import 'package:yuukilyrics/services/color_preset_library_service.dart';
 import 'package:yuukilyrics/services/lyrics_state_service.dart';
 import 'package:yuukilyrics/services/media_player_service.dart';
@@ -20,6 +21,32 @@ LyricsStateService _select(String lyrics, [int rubyIndex = 0]) {
   ];
   state.setSelection(0, rubies[rubyIndex]);
   return state;
+}
+
+Future<void> _pumpToolbar(WidgetTester tester, LyricsStateService state) async {
+  final player = _FakeMediaPlayer();
+  final presets = ColorPresetLibraryService();
+  addTearDown(player.dispose);
+  addTearDown(presets.dispose);
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: ToolbarArea(
+          mediaPlayer: player,
+          lyricsState: state,
+          colorPresetLibrary: presets,
+          pageState: ToolbarAreaPageState(),
+        ),
+      ),
+    ),
+  );
 }
 
 void main() {
@@ -114,34 +141,88 @@ void main() {
 
   testWidgets('the reading field keeps the checks', (tester) async {
     final state = _select('あ{私|[3]わたし}は');
-    final player = _FakeMediaPlayer();
-    final presets = ColorPresetLibraryService();
-    addTearDown(player.dispose);
-    addTearDown(presets.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: ToolbarArea(
-            mediaPlayer: player,
-            lyricsState: state,
-            colorPresetLibrary: presets,
-            pageState: ToolbarAreaPageState(),
-          ),
-        ),
-      ),
-    );
+    await _pumpToolbar(tester, state);
     for (final reading in ['わた', 'わ', '', 'あ', 'あた', 'あたし']) {
       await tester.enterText(find.byType(TextField), reading);
       await tester.pump();
     }
     expect(state.rawText, 'あ{私|[3]あたし}は');
+  });
+
+  group('notation typed into a reading', () {
+    for (final (typed, reading) in [
+      ('か}き', 'かき'),
+      ('か＋き', 'かき'),
+      ('[1]か', 'か'),
+      ('[10]か', 'か'),
+      ('[1|00:01:00]か', 'か'),
+      ('か[00:01:00]き', 'かき'),
+      ('[[1]1]か', '[[1]1]か'),
+      ('[1][2]か', 'か'),
+      ('か[1]', 'か[1]'),
+      ('か{|き', 'か{|き'),
+    ]) {
+      test(typed, () {
+        for (final (source, prefix) in [('漢字', ''), ('[1]漢字', '[1]')]) {
+          final state = LyricsStateService()..loadLrcText(source);
+          addTearDown(state.dispose);
+          final node = prefix.isEmpty ? 0 : 1;
+          state
+            ..setSelection(0, node, 0, node - 1, 1)
+            ..updateRubyText(typed);
+          expect(state.rawText, '{漢|$prefix$reading}字');
+          final ruby = state.document!.lines.single.nodes.first as LyricRuby;
+          expect(ruby.rubyNodes.whereType<LyricText>().single.text, reading);
+        }
+      });
+    }
+
+    test('never reaches the lyrics around it', () {
+      final random = Random(3);
+      const parts = ['か', '}', '{', '|', '＋', '[', ']', '1', '10', '00:01:02'];
+      for (var round = 0; round < 3000; round++) {
+        final typed = [
+          for (var i = random.nextInt(9); i >= 0; i--)
+            parts[random.nextInt(parts.length)],
+        ].join();
+        final state = _select('あ{漢|[2|00:01:00]か[00:01:50]ん}は')
+          ..updateRubyText(typed);
+        final nodes = state.document!.lines.single.nodes;
+        expect(nodes, hasLength(3), reason: typed);
+        final ruby = nodes[1] as LyricRuby;
+        expect(ruby.baseText, '漢', reason: typed);
+        expect(
+          ruby.rubyNodes.whereType<LyricText>().map((n) => n.text).join(),
+          LrcParser.plainReading(typed),
+          reason: typed,
+        );
+        expect((nodes[2] as LyricText).text, 'は', reason: typed);
+      }
+    });
+  });
+
+  testWidgets('the reading field leaves out notation as it is typed', (
+    tester,
+  ) async {
+    final state = _select('あ{漢|[1]かん}は');
+    await _pumpToolbar(tester, state);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'か}ん',
+        selection: TextSelection.collapsed(offset: 2),
+      ),
+    );
+    await tester.pump();
+    expect(state.rawText, 'あ{漢|[1]かん}は');
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.value,
+      const TextEditingValue(
+        text: 'かん',
+        selection: TextSelection.collapsed(offset: 1),
+      ),
+    );
   });
 }
 

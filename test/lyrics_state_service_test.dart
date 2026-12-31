@@ -156,4 +156,57 @@ void main() {
     expect(toggled('[1]Hello world', 1, 0, 5).rawText, '[1]Hello[10] world');
     expect(toggled('𠮷野', 0, 0, 1).rawText, '𠮷[10]野');
   });
+
+  test('no text is lost before a full-width digit', () {
+    for (final text in ['「２人', '…１、２', '♪３', '１', '「２', 'あ（５）い']) {
+      final service = LyricsStateService()..loadLrcText('あ');
+      addTearDown(service.dispose);
+      final tokens = service.tokenizeTextAdvanced(text);
+      expect(tokens.map((token) => token.text).join(), text);
+    }
+  });
+
+  test('connecting changes nothing without a character to connect to', () {
+    for (final (source, node) in [
+      ('あ', 0),
+      ('[1]あ', 1),
+      ('あ[10]い', 0),
+      ('あ[1]', 0),
+      ('{夢|[1]ゆめ}', 0),
+    ]) {
+      final service = LyricsStateService()..loadLrcText(source);
+      addTearDown(service.dispose);
+      List<String> nodes() => [
+        for (final node in service.document!.lines.single.nodes) '$node',
+      ];
+      final before = nodes();
+      service
+        ..setSelection(0, node, 0, node - 1, 1)
+        ..mergeSelectedWithNext();
+      expect(service.rawText, source);
+      expect(nodes(), before);
+    }
+
+    final service = LyricsStateService()..loadLrcText('あい');
+    addTearDown(service.dispose);
+    service
+      ..setSelection(0, 0, 0, -1, 1)
+      ..mergeSelectedWithNext();
+    expect(service.rawText, '{あい|＋}');
+  });
+
+  test('a later check of a plain tag is timed in order', () {
+    final service = LyricsStateService()..loadLrcText('[1]あ[3]い[1]う');
+    addTearDown(service.dispose);
+    service
+      ..setActiveCursorByTap(0, 2, 0)
+      ..recordTimestamp(const Duration(seconds: 1))
+      ..setActiveCursorByTap(0, 2, 2);
+    expect(service.activeCursor!.slotIndex, 1);
+    service.recordTimestamp(const Duration(seconds: 2));
+    expect(service.rawText, '[1]あ{い|[3|00:00:77][00:01:77]}[1]う');
+    expect(service.activeCursor!.slotIndex, 2);
+    service.recordTimestamp(const Duration(seconds: 3));
+    expect(service.rawText, '[1]あ{い|[3|00:00:77][00:01:77][00:02:77]}[1]う');
+  });
 }

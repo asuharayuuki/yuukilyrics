@@ -799,6 +799,9 @@ class LyricsStateService extends ChangeNotifier {
       final node = _document!.lines[lineIndex].nodes[nodeIndex];
       if (node is LyricRuby) {
         slotIndex = _firstUntimedLaterCheck(node, slotIndex);
+      } else if (node is LyricTimeTag && slotIndex > 1) {
+        // Only a ruby can hold the times of later checks, so none is timed.
+        slotIndex = 1;
       }
     }
     final match = _allSlots
@@ -905,7 +908,10 @@ class LyricsStateService extends ChangeNotifier {
         for (var index = 1; index < checkCount; index++)
           LyricTimeTag(type: null, time: ''),
       ];
-      tags[slot.slotIndex].time = timeStr;
+      // Later checks are timed in order; see [_firstUntimedLaterCheck]. A
+      // plain tag has times for none of them yet.
+      recordedSlotIndex = 1;
+      tags[recordedSlotIndex].time = timeStr;
       final replacement = <LyricNode>[
         LyricRuby(baseText: baseText, rubyNodes: tags),
         if (rightText.isNotEmpty) LyricText(rightText),
@@ -1179,11 +1185,14 @@ class LyricsStateService extends ChangeNotifier {
   /// RhythmicaLyrics keeps both units independent and only stores a trailing
   /// full-width plus marker on the left unit. [LyricLine.toLrcString] performs
   /// the temporary `{base|ruby}` grouping when the document is serialized.
+  ///
+  /// Without a unit to connect to, nothing changes.
   void mergeSelectedWithNext() {
     if (!_selectionIsValid()) return;
     final li = _selectionPath![0];
     var ni = _selectionPath![1];
-    final line = _document!.lines[li];
+    // Whether there is one shows only on the way, so work on a copy.
+    final line = LyricLine(nodes: [..._document!.lines[li].nodes]);
     if (ni < 0 || ni >= line.nodes.length) return;
 
     var current = line.nodes[ni];
@@ -1282,6 +1291,7 @@ class LyricsStateService extends ChangeNotifier {
             .fold<int>(0, (length, ruby) => length + ruby.baseText.length) +
         nextRuby.baseText.length;
     _selectionPath = [li, chainStart, 0, -1, selectedTextLength];
+    _document!.lines[li] = line;
 
     _syncRawText();
     notifyListeners();
@@ -1295,8 +1305,12 @@ class LyricsStateService extends ChangeNotifier {
   /// A singer marker at the start of the selection stays outside the ruby
   /// base: inside it, the exporter could no longer find the marker and would
   /// draw it as lyrics in the wrong color.
+  ///
+  /// Anything that [LrcParser] would not read back as part of the reading is
+  /// left out.
   void updateRubyText(String newRubyText, {SingerMarkers? markers}) {
     if (!_selectionIsValid()) return;
+    newRubyText = LrcParser.plainReading(newRubyText);
     final li = _selectionPath![0];
     final ni = _selectionPath![1];
     final line = _document!.lines[li];

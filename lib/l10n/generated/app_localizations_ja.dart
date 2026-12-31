@@ -1101,10 +1101,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get replaceWithProjectTitle => '今の内容を置き換えますか？';
+  String get replaceContentsTitle => '今の内容を置き換えますか？';
 
   @override
   String get replaceWithProjectBody => '編集中の歌詞と ASS 出力の設定は、プロジェクトの内容に置き換わります。';
+
+  @override
+  String get replaceWithLyricsBody => '編集中の歌詞は、開くファイルの内容に置き換わります。';
 
   @override
   String get replaceAction => '置き換える';

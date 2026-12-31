@@ -25,6 +25,24 @@ class LrcParser {
   static final _rubyHeadCount = RegExp(r'^\[(\d+)\]');
   static final _rubyTime = RegExp(r'\[(\d\d):(\d\d):(\d\d)\]');
 
+  static final _readingSyntax = RegExp('[}＋\r\n]');
+
+  /// [reading] without what [_parseRuby] would read as notation: the `}`
+  /// that ends it, the `＋` that joins units, and tags. Other brackets, such
+  /// as `[]` or a `[1]` that is not at the start, are text there and stay.
+  static String plainReading(String reading) {
+    var plain = reading.replaceAll(_readingSyntax, '');
+    // Taking one out can form another, as in `[[1]1]` or `[1][2]`.
+    for (var length = -1; length != plain.length;) {
+      length = plain.length;
+      plain = plain
+          .replaceAll(_rubyTime, '')
+          .replaceFirst(_rubyHeadChecked, '')
+          .replaceFirst(_rubyHeadCount, '');
+    }
+    return plain;
+  }
+
   /// Parses a single line of extended LRC string into a LyricLine.
   static LyricLine parseLine(String line) {
     final List<LyricNode> nodes = [];

@@ -321,6 +321,11 @@ class _MainScreenState extends State<MainScreen> {
         await _openProject(text);
         return;
       }
+      if (_lyricsState.rawText.trim().isNotEmpty &&
+          !await _confirmReplacing(context.l10n.replaceWithLyricsBody)) {
+        return;
+      }
+      if (!mounted) return;
       _lyricsState.loadLrcText(text);
       _lyricsEditorPageState.scrollToStart();
     } catch (error) {
@@ -351,7 +356,10 @@ class _MainScreenState extends State<MainScreen> {
       final hasContents =
           _lyricsState.rawText.trim().isNotEmpty ||
           _assExportPageState.hasSingers;
-      if (hasContents && !await _confirmReplacingWithProject()) return;
+      if (hasContents &&
+          !await _confirmReplacing(l10n.replaceWithProjectBody)) {
+        return;
+      }
       await _refreshLibraries();
       if (!mounted) return;
       _lyricsState.loadLrcText(project.lyrics);
@@ -390,12 +398,12 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
-  Future<bool> _confirmReplacingWithProject() async {
+  Future<bool> _confirmReplacing(String body) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(context.l10n.replaceWithProjectTitle),
-        content: Text(context.l10n.replaceWithProjectBody),
+        title: Text(context.l10n.replaceContentsTitle),
+        content: Text(body),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),

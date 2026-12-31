@@ -263,7 +263,10 @@ class AutoTagger {
     while (i < units.length) {
       final char = units[i];
       if (fullWidthDigitRegex.hasMatch(char)) {
-        tokens.add(TextToken(char, false));
+        // Punctuation at the start of the text goes with the first token.
+        buffer.write(char);
+        tokens.add(TextToken(buffer.toString(), false));
+        buffer.clear();
         i++;
       } else if (asciiRegex.hasMatch(char)) {
         buffer.write(char);

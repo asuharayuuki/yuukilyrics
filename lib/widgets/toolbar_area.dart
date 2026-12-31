@@ -1,10 +1,14 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show TextInputFormatter;
 import '../services/media_player_service.dart';
 import '../services/lyrics_state_service.dart';
 import '../services/color_preset_library_service.dart';
 import '../models/color_preset_asset.dart';
 import '../models/lyric_ast.dart';
 import '../l10n/l10n.dart';
+import '../parser/lrc_parser.dart';
 import '../services/singer_markers.dart';
 import 'auto_ruby_runner.dart';
 import 'dual_color_preview.dart';
@@ -79,6 +83,25 @@ class _ToolbarAreaState extends State<ToolbarArea> {
       _colorPresets = widget.colorPresetLibrary.activePresets;
     });
   }
+
+  /// Keeps notation such as `}` or `[1]` out of the field, where it could
+  /// not be part of the reading.
+  static final _plainReadingFormatter = TextInputFormatter.withFunction((
+    _,
+    value,
+  ) {
+    final plain = LrcParser.plainReading(value.text);
+    if (plain == value.text) return value;
+    final beforeCaret = value.selection.isValid
+        ? value.selection.textBefore(value.text)
+        : value.text;
+    return TextEditingValue(
+      text: plain,
+      selection: TextSelection.collapsed(
+        offset: min(LrcParser.plainReading(beforeCaret).length, plain.length),
+      ),
+    );
+  });
 
   void _onRubyChanged(String value) {
     // Keep the AST in sync during IME composition as well. Some input methods
@@ -556,6 +579,7 @@ class _ToolbarAreaState extends State<ToolbarArea> {
                 border: InputBorder.none,
                 hintText: context.l10n.rubyInputHint,
               ),
+              inputFormatters: [_plainReadingFormatter],
               onChanged: _onRubyChanged,
             ),
           ),

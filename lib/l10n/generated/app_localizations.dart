@@ -1979,17 +1979,23 @@ abstract class AppLocalizations {
   /// **'yuukilyrics プロジェクト：{fileName}'**
   String projectShareSubject(Object fileName);
 
-  /// No description provided for @replaceWithProjectTitle.
+  /// No description provided for @replaceContentsTitle.
   ///
   /// In ja, this message translates to:
   /// **'今の内容を置き換えますか？'**
-  String get replaceWithProjectTitle;
+  String get replaceContentsTitle;
 
   /// No description provided for @replaceWithProjectBody.
   ///
   /// In ja, this message translates to:
   /// **'編集中の歌詞と ASS 出力の設定は、プロジェクトの内容に置き換わります。'**
   String get replaceWithProjectBody;
+
+  /// No description provided for @replaceWithLyricsBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'編集中の歌詞は、開くファイルの内容に置き換わります。'**
+  String get replaceWithLyricsBody;
 
   /// No description provided for @replaceAction.
   ///

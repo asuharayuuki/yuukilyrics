@@ -1099,10 +1099,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get replaceWithProjectTitle => '要替换当前内容吗？';
+  String get replaceContentsTitle => '要替换当前内容吗？';
 
   @override
   String get replaceWithProjectBody => '正在编辑的歌词和 ASS 导出设置将被工程的内容替换。';
+
+  @override
+  String get replaceWithLyricsBody => '正在编辑的歌词将被所打开文件的内容替换。';
 
   @override
   String get replaceAction => '替换';
