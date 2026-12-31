@@ -31,6 +31,12 @@ class MobileExportLocation {
     return candidate;
   }
 
+  /// A file for sharing under [fileName] in the temporary folder.
+  static Future<File> temporaryFile(String fileName) async {
+    final directory = await getTemporaryDirectory();
+    return File(p.join(directory.path, sanitizeFileName(fileName)));
+  }
+
   /// Moves [source] to [destination], copying when a rename is not possible
   /// (for example, across volumes).
   static Future<File> move(File source, File destination) async {

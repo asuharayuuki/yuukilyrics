@@ -40,4 +40,55 @@ void main() {
     expect(destination.readAsBytesSync(), [2, 3]);
     expect(names(), ['pod.zip']);
   });
+
+  group('replaceWith', () {
+    late File destination;
+    setUp(() => destination = File('${dir.path}/song_hardsub.mp4'));
+
+    Future<void> replace(Future<void> Function(File staged) write) =>
+        AtomicFileWriter.replaceWith(
+          destination,
+          write,
+          fallbackDirectory: dir,
+        );
+
+    test('swaps in the new file only when it is complete', () async {
+      destination.writeAsStringSync('old');
+      await replace((staged) async {
+        expect(staged.path, endsWith('.mp4'));
+        staged.writeAsStringSync('half');
+        expect(destination.readAsStringSync(), 'old');
+        staged.writeAsStringSync('new');
+      });
+      expect(destination.readAsStringSync(), 'new');
+      expect(names(), ['song_hardsub.mp4']);
+    });
+
+    test('keeps the existing file when writing fails', () async {
+      destination.writeAsStringSync('old');
+      Future<void> fail(File staged) async {
+        staged.writeAsStringSync('half');
+        throw StateError('cancelled');
+      }
+
+      await expectLater(replace(fail), throwsStateError);
+      expect(destination.readAsStringSync(), 'old');
+      expect(names(), ['song_hardsub.mp4']);
+
+      destination.deleteSync();
+      await expectLater(replace(fail), throwsStateError);
+      expect(names(), isEmpty);
+    });
+
+    test('a missing folder fails before anything is written', () async {
+      destination = File('${dir.path}/missing/a.mp4');
+      var isCalled = false;
+      await expectLater(
+        replace((_) async => isCalled = true),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(isCalled, isFalse);
+      expect(names(), isEmpty);
+    });
+  });
 }

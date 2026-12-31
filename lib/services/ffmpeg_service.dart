@@ -7,6 +7,7 @@ import 'package:ffmpeg_kit_flutter_new/ffprobe_kit.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'atomic_file_writer.dart';
 import 'wide_frame.dart';
 
 class CancelledException implements Exception {
@@ -548,6 +549,8 @@ class FfmpegService {
       "h='if($_isWide,ih,ceil(max(ih,iw*9/16)/2)*2)':"
       "x='(ow-iw)/2':y='(oh-ih)/2':color=black,setsar=1";
 
+  /// Burns the subtitles into a copy of the video at [outputPath]. A file
+  /// that is already there is replaced only once the new one is complete.
   Future<void> exportVideo({
     required String videoPath,
     required String assPath,
@@ -560,6 +563,12 @@ class FfmpegService {
     _cancelRequested = false;
     void throwIfCancelled() {
       if (_cancelRequested) throw CancelledException();
+    }
+
+    final output = File(outputPath);
+    if (await output.exists() &&
+        await FileSystemEntity.identical(videoPath, outputPath)) {
+      throw Exception('元の動画には上書きできません。別のファイル名で保存してください。');
     }
 
     final totalDuration = await getVideoDurationSec(videoPath);
@@ -584,7 +593,7 @@ class FfmpegService {
         '[0:v]$frameFilter,'
         'ass=f=$finalAssPath:fontsdir=$finalFontsDir,format=yuv420p[out]';
 
-    List<String> argsFor(String encoder, String avcLevel) => [
+    List<String> argsFor(String encoder, String avcLevel, String path) => [
       '-y',
       '-threads', '0', // Auto-select optimal thread count
       '-i', videoPath,
@@ -595,30 +604,33 @@ class FfmpegService {
       ...qualityArgsFor(encoder, avcLevel: avcLevel),
       ...audioArgs,
       '-movflags', '+faststart', // Enable streaming-compatible layout
-      outputPath,
+      path,
     ];
 
     final avcLevel = encoder == 'h264_mediacodec'
         ? await _avcLevelOf(videoPath)
         : '4.1';
     throwIfCancelled();
-    await encodeWithFallback(
-      detected,
-      encode: (encoder) => _encode(
-        argsFor(encoder, avcLevel),
-        fontSandboxDir: fontSandboxDir,
-        totalDuration: totalDuration,
-        onProgress: onProgress,
-      ),
-      detectSoftware: () async {
-        throwIfCancelled();
-        final software = await detectBestEncoder(preferHwAccel: false);
-        throwIfCancelled();
-        onProgress(0);
-        report(software);
-        return software.encoder;
-      },
-    );
+    await AtomicFileWriter.replaceWith(output, (staged) async {
+      await encodeWithFallback(
+        detected,
+        encode: (encoder) => _encode(
+          argsFor(encoder, avcLevel, staged.path),
+          fontSandboxDir: fontSandboxDir,
+          totalDuration: totalDuration,
+          onProgress: onProgress,
+        ),
+        detectSoftware: () async {
+          throwIfCancelled();
+          final software = await detectBestEncoder(preferHwAccel: false);
+          throwIfCancelled();
+          onProgress(0);
+          report(software);
+          return software.encoder;
+        },
+      );
+      throwIfCancelled();
+    }, fallbackDirectory: await getTemporaryDirectory());
   }
 
   /// Runs [encode] with the detected encoder. The check in
@@ -758,7 +770,8 @@ class FfmpegService {
         RegExp(r'^preview_bars\.glsl$'),
         RegExp(r'^ass_style_preview_\d+\.(ass|png)$'),
         RegExp(r'^yuukilyrics_waveform_\d+\.pcm$'),
-        RegExp(r'_hardsub\.mp4$'),
+        RegExp(r'_hardsub(\.tmp\.\d+)?\.mp4$'),
+        RegExp(r'^yuukilyrics_\d+\.mp4$'),
       ];
 
       await for (final entity in dir.list()) {

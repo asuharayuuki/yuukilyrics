@@ -302,7 +302,10 @@ class _AssPreviewScreenState extends State<AssPreviewScreen> {
     final currentPos = player.state.position;
 
     if (isLeft) {
-      player.seek(currentPos - seekAmount);
+      // mpv counts a negative position back from the end.
+      player.seek(
+        currentPos > seekAmount ? currentPos - seekAmount : Duration.zero,
+      );
     } else {
       player.seek(currentPos + seekAmount);
     }

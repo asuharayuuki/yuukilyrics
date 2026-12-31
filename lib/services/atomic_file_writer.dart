@@ -58,6 +58,58 @@ class AtomicFileWriter {
         }
       });
 
+  /// Has [write] fill a new file, which then replaces [destination]. The
+  /// previous destination stays as it is until [write] is done, and for good
+  /// when that throws. For contents that take long to write.
+  ///
+  /// The new file has the extension of [destination] and lies next to it.
+  /// Where a sandbox allows only [destination] itself, it is made in
+  /// [fallbackDirectory] and copied over at the end.
+  static Future<void> replaceWith(
+    File destination,
+    Future<void> Function(File staged) write, {
+    required Directory fallbackDirectory,
+  }) async {
+    final existed = await destination.exists();
+    if (existed) {
+      // A file that is read-only or locked should fail now, not at the end.
+      await (await destination.open(mode: FileMode.append)).close();
+    }
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final extension = p.extension(destination.path);
+    var staged = File(
+      '${p.withoutExtension(destination.path)}.tmp.$stamp$extension',
+    );
+    var isSibling = true;
+    var isReserved = false;
+    try {
+      try {
+        await staged.create();
+      } on FileSystemException catch (error) {
+        if (_isOutOfSpace(error)) rethrow;
+        if (!existed) {
+          // Throws where the folder is not writable at all.
+          await destination.create();
+          isReserved = true;
+        }
+        isSibling = false;
+        staged = File(
+          p.join(fallbackDirectory.path, 'yuukilyrics_$stamp$extension'),
+        );
+      }
+      await write(staged);
+      if (isSibling) {
+        await install(staged, destination);
+      } else {
+        await _serialized(destination, () => staged.copy(destination.path));
+      }
+      isReserved = false;
+    } finally {
+      await _deleteQuietly(staged);
+      if (isReserved) await _deleteQuietly(destination);
+    }
+  }
+
   static Future<void> _serialized(
     File destination,
     Future<void> Function() write,

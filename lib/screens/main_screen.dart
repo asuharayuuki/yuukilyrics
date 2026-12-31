@@ -612,6 +612,24 @@ class _MainScreenState extends State<MainScreen> {
   String _filesAppLocation(File file) =>
       context.l10n.filesAppLocation(p.basename(file.path));
 
+  Future<void> _shareTextFile(
+    String fileName,
+    String contents,
+    String subject,
+  ) async {
+    final file = await MobileExportLocation.temporaryFile(fileName);
+    await file.writeAsString(contents);
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(file.path)], subject: subject),
+    );
+    // The receiving app may still be reading the file.
+    Future.delayed(const Duration(minutes: 1), () {
+      try {
+        file.deleteSync();
+      } catch (_) {}
+    });
+  }
+
   /// Lets the user save or share [contents] as `name` + [extension]. Returns
   /// null when they cancelled, and no location for a shared file.
   Future<({String? location})?> _saveTextFile({
@@ -628,21 +646,7 @@ class _MainScreenState extends State<MainScreen> {
 
       if (result['action'] == 'share') {
         final fileName = '$name$extension';
-        final directory = await getTemporaryDirectory();
-        final file = File(p.join(directory.path, fileName));
-        await file.writeAsString(contents);
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [XFile(file.path)],
-            subject: shareSubject(fileName),
-          ),
-        );
-        // The receiving app may still be reading the file.
-        Future.delayed(const Duration(minutes: 1), () {
-          try {
-            file.deleteSync();
-          } catch (_) {}
-        });
+        await _shareTextFile(fileName, contents, shareSubject(fileName));
         return (location: null);
       }
     }
@@ -699,22 +703,11 @@ class _MainScreenState extends State<MainScreen> {
         final action = result['action'];
 
         if (action == 'share') {
-          final tempDir = await getTemporaryDirectory();
-          final tempFile = File('${tempDir.path}/$filename.txt');
-          await tempFile.writeAsString(lrcText);
-
-          await SharePlus.instance.share(
-            ShareParams(
-              files: [XFile(tempFile.path)],
-              subject: l10n.timedLyricsShareSubject('$filename.txt'),
-            ),
+          await _shareTextFile(
+            '$filename.txt',
+            lrcText,
+            l10n.timedLyricsShareSubject('$filename.txt'),
           );
-          // Delay clean up temp file after share to prevent race conditions on mobile
-          Future.delayed(const Duration(minutes: 1), () {
-            try {
-              tempFile.deleteSync();
-            } catch (_) {}
-          });
           return;
         }
       }
@@ -792,22 +785,11 @@ class _MainScreenState extends State<MainScreen> {
         final action = result['action'];
 
         if (action == 'share') {
-          final tempDir = await getTemporaryDirectory();
-          final tempFile = File('${tempDir.path}/$filename.ass');
-          await tempFile.writeAsString(assContent);
-
-          await SharePlus.instance.share(
-            ShareParams(
-              files: [XFile(tempFile.path)],
-              subject: l10n.assShareSubject('$filename.ass'),
-            ),
+          await _shareTextFile(
+            '$filename.ass',
+            assContent,
+            l10n.assShareSubject('$filename.ass'),
           );
-          // Delay clean up temp file after share to prevent race conditions on mobile
-          Future.delayed(const Duration(minutes: 1), () {
-            try {
-              tempFile.deleteSync();
-            } catch (_) {}
-          });
           return;
         }
       }
@@ -897,11 +879,6 @@ class _MainScreenState extends State<MainScreen> {
     }
 
     if (outputPath == null || !mounted) return;
-    // Only remove a partial output on cancel/failure if this export created
-    // it; never delete a file the user already had at that path.
-    final outputFile = File(outputPath);
-    final outputExistedBefore = await outputFile.exists();
-    if (!mounted) return;
 
     ValueNotifier<double> progressNotifier = ValueNotifier(0.0);
     ValueNotifier<String> codecNotifier = ValueNotifier(l10n.detectingEncoder);
@@ -1015,7 +992,7 @@ class _MainScreenState extends State<MainScreen> {
               '$filename.mp4',
             );
             videoPath = (await MobileExportLocation.move(
-              outputFile,
+              File(outputPath),
               destination,
             )).path;
             if (!mounted) return;
@@ -1035,11 +1012,6 @@ class _MainScreenState extends State<MainScreen> {
         }
       }
     } catch (e) {
-      if (!outputExistedBefore) {
-        try {
-          if (await outputFile.exists()) await outputFile.delete();
-        } catch (_) {}
-      }
       // The cancel button already closed the progress dialog, and a
       // user-requested stop is not an encoding failure.
       if (isCancelled || e is CancelledException) return;
