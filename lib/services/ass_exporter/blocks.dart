@@ -421,13 +421,13 @@ void _shareTime(
 }
 
 /// The last time inside a ruby after its first check, and the share of the
-/// reading that is sung from then on.
+/// ruby that is sung from then on.
 ({Duration time, double tailShare})? _lastInnerCheck(LyricNode node) {
   if (node is! LyricRuby) return null;
   Duration? time;
   var length = 0;
   var tailLength = 0;
-  for (final (index, rubyNode) in node.rubyNodes.indexed) {
+  for (final (index, rubyNode) in _sungRubyNodes(node).indexed) {
     if (rubyNode is LyricTimeTag && rubyNode.time.isNotEmpty && index > 0) {
       time = _parseTime(rubyNode.time);
       tailLength = 0;

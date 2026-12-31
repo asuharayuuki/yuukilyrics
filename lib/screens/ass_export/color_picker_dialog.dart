@@ -154,31 +154,6 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
     });
   }
 
-  LinearGradient _previewGradient() {
-    if (_mode == AssColorMode.gradient) {
-      return LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: _stops.map((stop) => stop.color).toList(),
-        stops: _stops.map((stop) => stop.position).toList(),
-      );
-    }
-    final colors = <Color>[];
-    final positions = <double>[];
-    for (var index = 0; index < _stops.length; index++) {
-      final start = _stops[index].position;
-      final end = index + 1 < _stops.length ? _stops[index + 1].position : 1.0;
-      colors.addAll([_stops[index].color, _stops[index].color]);
-      positions.addAll([start, end]);
-    }
-    return LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: colors,
-      stops: positions,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -204,7 +179,7 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
                   color: _mode == AssColorMode.solid ? _color0 : null,
                   gradient: _mode == AssColorMode.solid
                       ? null
-                      : _previewGradient(),
+                      : assColorGradient(_mode, _stops),
                   border: Border.all(color: colors.outlineVariant),
                 ),
               ),

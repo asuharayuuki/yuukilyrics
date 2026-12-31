@@ -208,6 +208,36 @@ Duration _getLineStartTime(LyricLine line) {
 /// Letters, kana, kanji and digits, but not punctuation, spaces or symbols.
 final _sungCharacter = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
+/// The times inside [ruby] and what is sung in between: the readings of its
+/// joined units, or the base of a unit without one, after its last check.
+List<LyricNode> _sungRubyNodes(LyricRuby ruby) {
+  final isJoin = [
+    for (final node in ruby.rubyNodes) node is LyricText && node.text == '＋',
+  ];
+  final bases = isJoin.contains(true)
+      ? ruby.baseText.characters.toList()
+      : [ruby.baseText];
+  final nodes = <LyricNode>[];
+  var unit = 0;
+  var hasReading = false;
+  void endUnit() {
+    if (!hasReading && unit < bases.length) nodes.add(LyricText(bases[unit]));
+    unit++;
+    hasReading = false;
+  }
+
+  for (final (index, node) in ruby.rubyNodes.indexed) {
+    if (isJoin[index]) {
+      endUnit();
+      continue;
+    }
+    if (node is LyricText) hasReading = true;
+    nodes.add(node);
+  }
+  endUnit();
+  return nodes;
+}
+
 /// When line [index] of [lines] ends: at its last time, or later when words
 /// follow that time, as in a line timed only at its start or one whose
 /// closing `[10]` has no time yet. Such a line would otherwise be wiped and
@@ -233,8 +263,8 @@ Duration _getLineEndTime(
 
   var isClosed = false;
   for (final node in lines[index].nodes) {
-    final tags = node is LyricRuby ? node.rubyNodes : [node];
-    for (final tag in tags) {
+    final parts = node is LyricRuby ? _sungRubyNodes(node) : [node];
+    for (final tag in parts) {
       visit(tag);
       if (tag is LyricTimeTag && tag.time.isNotEmpty) {
         isClosed = tag.type == 10;
@@ -485,16 +515,17 @@ class _AssTextMetrics {
   }
 
   double assFontSize(double fontSize, [OpenTypeFontFace? selectedFace]) {
-    // N3 treats the requested size as an em; libass normalizes it to the
-    // hhea line box, so compensate with metrics from the selected font file.
+    // N3 treats the requested size as an em; libass makes it the height of
+    // the font's Windows line box, which for Yu Gothic is not the hhea one.
     final face = selectedFace ?? fontFace;
-    final metricsHeight = face.ascent + face.descent;
+    final metricsHeight = face.assAscent + face.assDescent;
     if (face.unitsPerEm <= 0 || metricsHeight <= 0) return fontSize;
     return fontSize * metricsHeight / face.unitsPerEm;
   }
 
+  /// From the center of the line box, where libass puts `\an5`.
   static double _baselineFromCenter(OpenTypeFontFace face, double fontSize) =>
-      fontSize * (face.ascent - face.descent) / (2 * face.unitsPerEm);
+      fontSize * (face.assAscent - face.assDescent) / (2 * face.unitsPerEm);
 
   static final _latinOrDigit = RegExp(
     r'^[\p{Script=Latin}\p{Nd}]',

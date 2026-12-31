@@ -140,6 +140,12 @@ class OpenTypeFontFace {
   final int unitsPerEm;
   final int ascent;
   final int descent;
+
+  /// Above and below the baseline in the line box by which libass sizes
+  /// (`\fs`) and places text: the Windows metrics, or the hhea ones for a
+  /// font without them.
+  final int assAscent;
+  final int assDescent;
   final int numGlyphs;
   final int numberOfHMetrics;
   final int _indexToLocFormat;
@@ -160,6 +166,8 @@ class OpenTypeFontFace {
     required this.unitsPerEm,
     required this.ascent,
     required this.descent,
+    required this.assAscent,
+    required this.assDescent,
     required this.numGlyphs,
     required this.numberOfHMetrics,
     required int indexToLocFormat,
@@ -204,6 +212,8 @@ class OpenTypeFontFace {
     final unitsPerEm = data.getUint16(head.offset + 18, Endian.big);
     final ascent = data.getInt16(hhea.offset + 4, Endian.big);
     final descent = -data.getInt16(hhea.offset + 6, Endian.big);
+    final (assAscent, assDescent) =
+        _windowsLineMetrics(data, tables['OS/2']) ?? (ascent, descent);
     final numGlyphs = data.getUint16(maxp.offset + 4, Endian.big);
     final numberOfHMetrics = data.getUint16(hhea.offset + 34, Endian.big);
     if (unitsPerEm == 0 ||
@@ -238,10 +248,21 @@ class OpenTypeFontFace {
       unitsPerEm: unitsPerEm,
       ascent: ascent,
       descent: descent,
+      assAscent: assAscent,
+      assDescent: assDescent,
       numGlyphs: numGlyphs,
       numberOfHMetrics: numberOfHMetrics,
       indexToLocFormat: data.getInt16(head.offset + 50, Endian.big),
     );
+  }
+
+  /// usWinAscent and usWinDescent, or null where libass does not use them.
+  /// Like GDI, it reads them as signed.
+  static (int, int)? _windowsLineMetrics(ByteData data, _TableRecord? os2) {
+    if (os2 == null || os2.length < 78) return null;
+    final ascent = data.getInt16(os2.offset + 74, Endian.big);
+    final descent = data.getInt16(os2.offset + 76, Endian.big);
+    return ascent + descent > 0 ? (ascent, descent) : null;
   }
 
   OpenTypeGlyphMetrics metricsForCodePoint(int codePoint) {

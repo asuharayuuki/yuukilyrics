@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -80,6 +81,38 @@ void main() {
       }
     },
   );
+
+  test('the font size follows the Windows metrics, as in libass', () async {
+    final directory = await Directory.systemTemp.createTemp('yuuki-font-test');
+    addTearDown(() => directory.delete(recursive: true));
+    final bytes = await File(FontService.bundledFontAsset).readAsBytes();
+    final data = ByteData.sublistView(bytes);
+    for (var i = 0; i < data.getUint16(4); i++) {
+      final record = 12 + i * 16;
+      if (String.fromCharCodes(bytes, record, record + 4) != 'OS/2') continue;
+      final offset = data.getUint32(record + 8);
+      data
+        ..setUint16(offset + 74, 3000)
+        ..setUint16(offset + 76, 1000);
+    }
+    final font = File('${directory.path}/font.ttf');
+    await font.writeAsBytes(bytes);
+    final face = await FontService().loadSelectedFace(fontFilePath: font.path);
+    final ass = await AssExporter.generateAss(
+      document,
+      _settings(fontPath: font.path),
+    );
+
+    final size = 85 * 4000 / face.unitsPerEm;
+    final lines = lyricEvents(
+      ass,
+    ).where((line) => line.contains(',Default') && line.endsWith('}か'));
+    expect(lines, isNotEmpty);
+    for (final line in lines) {
+      final written = RegExp(r'\\fs([\d.]+)').firstMatch(line)![1]!;
+      expect(double.parse(written), closeTo(size, 0.01));
+    }
+  });
 }
 
 AssExportSettings _settings({

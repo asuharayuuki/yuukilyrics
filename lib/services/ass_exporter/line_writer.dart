@@ -375,7 +375,7 @@ void _writeLine(
             } else {
               percentage = (totalLogicalW > 0)
                   ? ((chunk['logicalW'] as double) / totalLogicalW)
-                  : 1.0;
+                  : 1.0 / numSegments;
             }
 
             double sliceW = w * percentage;

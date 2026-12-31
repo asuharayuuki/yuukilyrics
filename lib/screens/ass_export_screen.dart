@@ -14,6 +14,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'dart:typed_data';
+import '../widgets/ass_color_gradient.dart';
 import 'ass_preview_screen.dart';
 import 'singer_avatar_library_screen.dart';
 

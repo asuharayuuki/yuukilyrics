@@ -89,4 +89,36 @@ void main() {
       }
     },
   );
+
+  test('a ruby without a reading is sung as its base', () async {
+    for (final last in [
+      '{火|[1|00:11:00]}',
+      '{火|[2|00:10:50][00:11:00]}',
+      '{花火|[1|00:10:50]＋[1|00:11:00]}',
+      '{花火|[1|00:10:50]はな＋[1|00:11:00]}',
+    ]) {
+      final events = await export('[1|00:10:00]花$last');
+      expect(endOf(events, '火'), '0:00:13.20', reason: last);
+    }
+    final closed = await export('[1|00:10:00]花{火|[1|00:11:00]}[10|00:12:00]');
+    expect(endOf(closed, '火'), '0:00:12.20');
+    final read = await export('[1|00:10:00]花{火|[1|00:11:00]び}[10|00:12:00]');
+    expect(endOf(read, '火'), '0:00:12.20');
+  });
+
+  test('each check of a ruby without a reading sings its share', () async {
+    final events = await export('{火|[2|00:10:00][00:11:00]}[10|00:12:00]');
+    // Shown from 7 s on: half until 11 s, the rest until 12 s.
+    final sweep = events.lastWhere((line) => line.endsWith('}火'));
+    final wipes = [
+      for (final match in RegExp(
+        r'\\t\((\d+),(\d+),\\clip\([\d.]+,[\d.]+,([\d.]+),',
+      ).allMatches(sweep))
+        if (int.parse(match[2]!) - int.parse(match[1]!) > 1)
+          (int.parse(match[2]!), double.parse(match[3]!)),
+    ];
+    expect(wipes.map((wipe) => wipe.$1), [4000, 5000]);
+    expect(wipes.first.$2, closeTo(960, 1));
+    expect(wipes.last.$2, greaterThan(990));
+  });
 }
