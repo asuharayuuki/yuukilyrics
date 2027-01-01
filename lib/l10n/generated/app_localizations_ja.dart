@@ -1170,4 +1170,83 @@ class AppLocalizationsJa extends AppLocalizations {
   String singerIconsMissing(Object names) {
     return 'アイコンが見つかりません：$names';
   }
+
+  @override
+  String get songInfo => '曲情報';
+
+  @override
+  String get showSongInfo => '曲情報を表示';
+
+  @override
+  String get addSongInfo => '項目を追加';
+
+  @override
+  String get editSongInfo => '項目を編集';
+
+  @override
+  String get songInfoText => '表示する文字';
+
+  @override
+  String get songInfoTextHint => '例：曲名、アーティスト名';
+
+  @override
+  String get songInfoPosition => '表示位置';
+
+  @override
+  String get positionTopLeft => '左上';
+
+  @override
+  String get positionTopCenter => '中央上';
+
+  @override
+  String get positionTopRight => '右上';
+
+  @override
+  String get positionBottomLeft => '左下';
+
+  @override
+  String get positionBottomCenter => '中央下';
+
+  @override
+  String get positionBottomRight => '右下';
+
+  @override
+  String get verticalMargin => '上下余白';
+
+  @override
+  String get songInfoTime => '表示する時間帯';
+
+  @override
+  String get songInfoStart => '開始';
+
+  @override
+  String get songInfoEnd => '終了';
+
+  @override
+  String get songInfoFromStart => '最初';
+
+  @override
+  String get songInfoUntilEnd => '最後';
+
+  @override
+  String get songInfoAlways => '常に表示';
+
+  @override
+  String get songInfoTimeHelp =>
+      '「分:秒:1/100 秒」で入力します（例：00:12:50）。空欄にすると、動画の最初から、または最後まで表示します。';
+
+  @override
+  String get songInfoTimeInvalid => '00:12:50 の形式で入力してください';
+
+  @override
+  String get songInfoEndTooEarly => '開始より後にしてください';
+
+  @override
+  String get songInfoFont => 'フォント';
+
+  @override
+  String get sameFontAsLyrics => '歌詞と同じフォント';
+
+  @override
+  String get italic => '斜体';
 }

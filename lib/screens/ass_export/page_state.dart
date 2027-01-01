@@ -52,6 +52,10 @@ class AssExportPageState {
   /// Saved in projects only: which icon belongs to which singer is up to the
   /// song.
   final SingerIconBindings _singerIcons = SingerIconBindings();
+
+  /// Saved in projects only, as they belong to the song.
+  bool _showSongInfo = false;
+  final List<SongInfoItem> _songInfo = [];
   int _blurLevel = 0;
   int _resolutionHeight = 1080;
   String _resolutionText = '1080';
@@ -200,13 +204,24 @@ class AssExportPageState {
     }
     if (_missingLatinFont?.findIn(library.assets) case final found?) {
       _missingLatinFont = null;
-      _latinFont = FontFaceSelection(
-        path: found.asset.path,
-        faceIndex: found.face.index,
-        displayName: found.face.familyLabel,
-        styleName: found.face.styleLabel,
-      );
+      _latinFont = _fontSelection(found.asset, found.face);
       changed = true;
+    }
+    for (final item in _songInfo) {
+      final font = item.font;
+      final path = font?.path;
+      if (path != null && !library.containsPath(path)) {
+        item.missingFont = ProjectFont(
+          family: font!.displayName,
+          style: font.styleName,
+          fileName: p.basename(path),
+        );
+        item.font = null;
+      }
+      if (item.missingFont?.findIn(library.assets) case final found?) {
+        item.missingFont = null;
+        item.font = _fontSelection(found.asset, found.face);
+      }
     }
     if (!changed) return;
     _typographyRevision++;
@@ -222,8 +237,12 @@ class AssExportPageState {
   }
 
   /// Fonts the settings name but the font library lacks.
-  List<String> get missingFonts =>
-      {?_missingFont?.label, ?_missingLatinFont?.label}.toList();
+  List<String> get missingFonts => {
+    ?_missingFont?.label,
+    ?_missingLatinFont?.label,
+    if (_showSongInfo)
+      for (final item in _songInfo) ?item.missingFont?.label,
+  }.toList();
 
   /// Icons that should be shown but are not in [library].
   List<String> missingIcons(SingerAvatarLibraryService library) => {
@@ -235,8 +254,11 @@ class AssExportPageState {
   List<String> get _singers =>
       _singersOf([for (final row in _singerColorsForMatching()) row.prefix]);
 
-  /// Whether there are color rows that opening a project would replace.
-  bool get hasSingers => _singerColors.isNotEmpty || _defaultColorName != null;
+  /// Whether opening a project would replace singers or song information.
+  bool get hasContents =>
+      _singerColors.isNotEmpty ||
+      _defaultColorName != null ||
+      _songInfo.isNotEmpty;
 
   SingerColorInfo _defaultColors(String name) => SingerColorInfo(
     prefix: name,
@@ -291,7 +313,17 @@ class AssExportPageState {
       );
     }
 
-    final latinFont = _latinFont;
+    ProjectFont? ownFont(ProjectFont? missing, FontFaceSelection? font) =>
+        missing ??
+        (font == null
+            ? null
+            : fontAt(
+                font.path,
+                font.faceIndex,
+                font.displayName,
+                font.styleName,
+              ));
+
     return ProjectSection({
       'fonts': {
         'main':
@@ -304,17 +336,7 @@ class AssExportPageState {
                     ))
                 .toProject(),
         // Null: the same font as the main one.
-        'latin':
-            (_missingLatinFont ??
-                    (latinFont == null
-                        ? null
-                        : fontAt(
-                            latinFont.path,
-                            latinFont.faceIndex,
-                            latinFont.displayName,
-                            latinFont.styleName,
-                          )))
-                ?.toProject(),
+        'latin': ownFont(_missingLatinFont, _latinFont)?.toProject(),
       },
       'text': {
         for (final MapEntry(:key, :value)
@@ -351,6 +373,13 @@ class AssExportPageState {
         'interludeSeconds': _interludeThreshold,
         'showSingerMarkers': _showSingerPrefixesInAss,
       },
+      'songInfo': {
+        'shown': _showSongInfo,
+        'items': [
+          for (final item in _songInfo)
+            _songInfoToProject(item, ownFont(item.missingFont, item.font)),
+        ],
+      },
     });
   }
 
@@ -379,12 +408,7 @@ class AssExportPageState {
         ? null
         : latinFont;
     if (latinFont != null && latinFont.isBundled) {
-      _latinFont = const FontFaceSelection(
-        path: null,
-        faceIndex: 0,
-        displayName: FontService.bundledFontFamily,
-        styleName: 'Regular',
-      );
+      _latinFont = _bundledFontSelection;
     }
 
     final colors = project.section('colors');
@@ -457,6 +481,12 @@ class AssExportPageState {
       defaults._showSingerPrefixesInAss,
     );
 
+    final songInfo = project.section('songInfo');
+    _showSongInfo = songInfo.boolean('shown', defaults._showSongInfo);
+    _songInfo
+      ..clear()
+      ..addAll(songInfo.sections('items').map(_songInfoFromProject));
+
     _typographyRevision++;
     resolveFonts(fonts);
     unawaited(_saveTypographySettings(_typographySettings));
@@ -477,6 +507,108 @@ class AssExportPageState {
 List<String> _names(List<Enum> values) => [
   for (final value in values) value.name,
 ];
+
+const _bundledFontSelection = FontFaceSelection(
+  path: null,
+  faceIndex: 0,
+  displayName: FontService.bundledFontFamily,
+  styleName: 'Regular',
+);
+
+FontFaceSelection _fontSelection(
+  FontLibraryAsset asset,
+  OpenTypeFontFaceInfo face,
+) => FontFaceSelection(
+  path: asset.path,
+  faceIndex: face.index,
+  displayName: face.familyLabel,
+  styleName: face.styleLabel,
+);
+
+Map<String, Object?> _songInfoToProject(SongInfoItem item, ProjectFont? font) {
+  String color(AssColorValue value) => _toPresetValue(value).toMarkdown();
+  String? time(Duration? value) =>
+      value == null ? null : LyricTimeTag.formatDuration(value);
+  return {
+    'text': item.text,
+    'position': item.position.name,
+    'horizontalMargin': item.horizontalMargin,
+    'verticalMargin': item.verticalMargin,
+    // Null: from the start, and until the end, of the video.
+    'start': time(item.start),
+    'end': time(item.end),
+    // Null: the same fonts as the lyrics.
+    'font': font?.toProject(),
+    'fontSize': item.fontSize,
+    'bold': item.isBold,
+    'italic': item.isItalic,
+    'outlineWidth': item.outlineWidth,
+    'decorationWidth': item.decorationWidth,
+    'colors': {
+      'text': color(item.textColor),
+      'outline': color(item.outlineColor),
+      'decoration': color(item.decorationColor),
+    },
+  };
+}
+
+SongInfoItem _songInfoFromProject(ProjectSection section) {
+  Duration? time(String key) => switch (section.text(key)) {
+    final text? => LyricTimeTag.parseDuration(text),
+    null => null,
+  };
+  final defaults = SongInfoItem();
+  final colors = section.section('colors');
+  final font = ProjectFont.fromProject(section.maybeSection('font'));
+  final isBundled = font != null && font.isBundled;
+  return SongInfoItem(
+    text: section.text('text') ?? '',
+    position: section.choice(
+      'position',
+      SongInfoPosition.values,
+      defaults.position,
+    ),
+    horizontalMargin:
+        section.integer('horizontalMargin', 0, _maxSongInfoMarginX) ??
+        defaults.horizontalMargin,
+    verticalMargin:
+        section.integer('verticalMargin', 0, _maxSongInfoMarginY) ??
+        defaults.verticalMargin,
+    start: time('start'),
+    end: time('end'),
+    font: isBundled ? _bundledFontSelection : null,
+    // Missing until it is found in the library.
+    missingFont: isBundled ? null : font,
+    fontSize:
+        section.integer('fontSize', _minSongInfoSize, _maxSongInfoSize) ??
+        defaults.fontSize,
+    isBold: section.boolean('bold', defaults.isBold),
+    isItalic: section.boolean('italic', defaults.isItalic),
+    textColor: _colorFromProject(colors, 'text', defaults.textColor),
+    outlineColor: _colorFromProject(colors, 'outline', defaults.outlineColor),
+    decorationColor: _colorFromProject(
+      colors,
+      'decoration',
+      defaults.decorationColor,
+    ),
+    outlineWidth:
+        section.integer('outlineWidth', 0, _maxSongInfoOutline) ??
+        defaults.outlineWidth,
+    decorationWidth:
+        section.integer('decorationWidth', 0, _maxSongInfoOutline) ??
+        defaults.decorationWidth,
+  );
+}
+
+AssColorValue _colorFromProject(
+  ProjectSection section,
+  String key,
+  AssColorValue fallback,
+) {
+  final source = section.text(key);
+  final value = source == null ? null : ColorPresetValue.tryParse(source);
+  return value == null ? fallback : _fromPresetValue(value);
+}
 
 Map<String, Object?> _colorsToProject(SingerColorInfo row) {
   String color(AssColorValue value) => _toPresetValue(value).toMarkdown();
@@ -500,11 +632,8 @@ SingerColorInfo _colorsFromProject(
   ProjectSection section,
   SingerColorInfo defaults,
 ) {
-  AssColorValue color(String state, String part, AssColorValue fallback) {
-    final source = section.section(state).text(part);
-    final value = source == null ? null : ColorPresetValue.tryParse(source);
-    return value == null ? fallback : _fromPresetValue(value);
-  }
+  AssColorValue color(String state, String part, AssColorValue fallback) =>
+      _colorFromProject(section.section(state), part, fallback);
 
   return SingerColorInfo(
     prefix: section.text('name') ?? '',

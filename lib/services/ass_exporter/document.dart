@@ -168,6 +168,7 @@ void _writeHeader(
   AssExportSettings settings, {
   required _AssTextMetrics textMetrics,
   required bool includeSingerAvatarStyle,
+  required bool includeSongInfoStyle,
 }) {
   int playResX = AssExporter.getPlayResX(settings);
   int playResY = AssExporter.getPlayResY(settings);
@@ -243,6 +244,12 @@ void _writeHeader(
   sb.writeln(
     'Style: CountdownVector,$fn,1,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1',
   );
+  if (includeSongInfoStyle) {
+    // Every item sets its own look.
+    sb.writeln(
+      'Style: SongInfo,$fn,$assFs,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1',
+    );
+  }
   if (includeSingerAvatarStyle) {
     sb.writeln(
       'Style: SingerAvatar,$fn,1,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1',

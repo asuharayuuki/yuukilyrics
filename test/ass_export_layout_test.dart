@@ -57,7 +57,7 @@ void main() {
     await settle(tester);
   }
 
-  const sections = ['配色', '歌手', '文字', '画面', '表示効果'];
+  const sections = ['配色', '歌手', '文字', '画面', '表示効果', '曲情報'];
   List<Offset> positions(WidgetTester tester) => [
     for (final title in sections) tester.getTopLeft(find.text(title)),
   ];
@@ -75,8 +75,10 @@ void main() {
     tester,
   ) async {
     await pumpPage(tester, 1280);
-    final [colors, singers, text, screen, effects] = positions(tester);
-    expect({colors.dx, singers.dx, effects.dx}, hasLength(1));
+    final [colors, singers, text, screen, effects, songInfo] = positions(
+      tester,
+    );
+    expect({colors.dx, singers.dx, effects.dx, songInfo.dx}, hasLength(1));
     expect({text.dx, screen.dx}, hasLength(1));
     expect(text.dx, greaterThan(colors.dx));
     expect(text.dy, colors.dy);

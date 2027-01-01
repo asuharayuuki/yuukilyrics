@@ -1167,4 +1167,83 @@ class AppLocalizationsZh extends AppLocalizations {
   String singerIconsMissing(Object names) {
     return '未找到图标：$names';
   }
+
+  @override
+  String get songInfo => '歌曲信息';
+
+  @override
+  String get showSongInfo => '显示歌曲信息';
+
+  @override
+  String get addSongInfo => '添加项目';
+
+  @override
+  String get editSongInfo => '编辑项目';
+
+  @override
+  String get songInfoText => '显示的文字';
+
+  @override
+  String get songInfoTextHint => '例：歌名、歌手名';
+
+  @override
+  String get songInfoPosition => '显示位置';
+
+  @override
+  String get positionTopLeft => '左上';
+
+  @override
+  String get positionTopCenter => '中上';
+
+  @override
+  String get positionTopRight => '右上';
+
+  @override
+  String get positionBottomLeft => '左下';
+
+  @override
+  String get positionBottomCenter => '中下';
+
+  @override
+  String get positionBottomRight => '右下';
+
+  @override
+  String get verticalMargin => '上下余白';
+
+  @override
+  String get songInfoTime => '显示时间段';
+
+  @override
+  String get songInfoStart => '开始';
+
+  @override
+  String get songInfoEnd => '结束';
+
+  @override
+  String get songInfoFromStart => '开头';
+
+  @override
+  String get songInfoUntilEnd => '结尾';
+
+  @override
+  String get songInfoAlways => '始终显示';
+
+  @override
+  String get songInfoTimeHelp =>
+      '按“分:秒:1/100 秒”输入（例：00:12:50）。留空则从视频开头显示，或一直显示到结尾。';
+
+  @override
+  String get songInfoTimeInvalid => '请按 00:12:50 的格式输入';
+
+  @override
+  String get songInfoEndTooEarly => '必须晚于开始时间';
+
+  @override
+  String get songInfoFont => '字体';
+
+  @override
+  String get sameFontAsLyrics => '与歌词使用相同字体';
+
+  @override
+  String get italic => '斜体';
 }

@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../models/lyric_ast.dart';
 import '../models/ass_export_settings.dart';
+import '../models/song_info_item.dart';
 import 'font_service.dart';
 import 'open_type_font.dart';
 import 'singer_names.dart';
@@ -17,6 +18,7 @@ part 'ass_exporter/line_writer.dart';
 part 'ass_exporter/avatars.dart';
 part 'ass_exporter/colors.dart';
 part 'ass_exporter/text_layout.dart';
+part 'ass_exporter/song_info.dart';
 
 class AssLineData {
   final LyricLine astLine;
@@ -201,6 +203,7 @@ class AssExporter {
       singerAvatarPaths: settings.singerAvatarPaths,
       blurLevel: settings.blurLevel,
       resolutionHeight: settings.resolutionHeight,
+      songInfo: settings.songInfo,
     );
     return generateAss(document, previewSettings);
   }
@@ -312,12 +315,25 @@ class AssExporter {
           : rubyOutlineWidth * 2,
     );
     final avatarDrawings = await _loadSingerAvatarDrawings(settings);
+    final songInfo = [
+      for (final item in rawSettings.songInfo)
+        if (item.text.trim().isNotEmpty && item.hasValidTimes) item,
+    ];
     final sb = StringBuffer();
     _writeHeader(
       sb,
       settings,
       textMetrics: textMetrics,
       includeSingerAvatarStyle: avatarDrawings.isNotEmpty,
+      includeSongInfoStyle: songInfo.isNotEmpty,
+    );
+    await _writeSongInfo(
+      sb,
+      songInfo,
+      settings,
+      scale: scale,
+      lyricFont: selectedFontFace,
+      latinFont: latinFontFace,
     );
 
     // Replace singer markers and pre-calculate the singer active at each line.

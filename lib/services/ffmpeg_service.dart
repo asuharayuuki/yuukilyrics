@@ -259,6 +259,7 @@ class FfmpegService {
     required String fontSandboxDir,
     int width = 960,
     int height = 540,
+    bool lowerHalfOnly = true,
   }) async {
     final tempDir = await getTemporaryDirectory();
     final id = DateTime.now().microsecondsSinceEpoch;
@@ -269,8 +270,8 @@ class FfmpegService {
       await assFile.writeAsString(assContent);
       final filter =
           'ass=f=${escapeFilterPath(assFile.path)}:'
-          'fontsdir=${escapeFilterPath(fontSandboxDir)},'
-          'crop=iw:ih/2:0:ih/2';
+          'fontsdir=${escapeFilterPath(fontSandboxDir)}'
+          '${lowerHalfOnly ? ',crop=iw:ih/2:0:ih/2' : ''}';
       final args = [
         '-y',
         '-loglevel',

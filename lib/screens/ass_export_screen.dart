@@ -9,6 +9,7 @@ import '../models/font_library_asset.dart';
 import '../models/ass_export_settings.dart';
 import '../models/color_preset_asset.dart';
 import '../models/project_font.dart';
+import '../models/song_info_item.dart';
 import '../services/ass_exporter.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -20,6 +21,7 @@ import 'singer_avatar_library_screen.dart';
 
 import '../services/font_service.dart';
 import '../services/font_library_service.dart';
+import '../services/open_type_font.dart';
 import '../services/color_preset_library_service.dart';
 import '../services/project_file.dart';
 import '../services/n3_color_import_service.dart';
@@ -49,7 +51,9 @@ part 'ass_export/page_state.dart';
 part 'ass_export/singer_color_import.dart';
 part 'ass_export/singer_icon_sheet.dart';
 part 'ass_export/line_alignment_dialog.dart';
+part 'ass_export/ass_preview_pane.dart';
 part 'ass_export/typography_dialog.dart';
+part 'ass_export/song_info_dialog.dart';
 part 'ass_export/color_picker_dialog.dart';
 
 class _FontLibraryChoice {
@@ -79,6 +83,17 @@ class _FontLibraryChoice {
       faceIndex = null,
       useBuiltIn = false,
       openManager = false;
+
+  /// Null for [_FontLibraryChoice.usePrimary].
+  FontFaceSelection? get selection => useBuiltIn
+      ? _bundledFontSelection
+      : switch (asset) {
+          final asset? => _fontSelection(
+            asset,
+            asset.faces.firstWhere((face) => face.index == faceIndex),
+          ),
+          null => null,
+        };
 }
 
 class AssExportScreen extends StatefulWidget {
@@ -480,6 +495,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
                         _buildTypographySection(),
                         _buildLayoutSection(),
                         _buildEffectSection(),
+                        _buildSongInfoSection(),
                       ]),
                     )
                   : ConstrainedBox(
@@ -492,6 +508,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
                               _buildColorSection(),
                               _buildSingerSection(),
                               _buildEffectSection(),
+                              _buildSongInfoSection(),
                             ]),
                           ),
                           const SizedBox(width: 24),
@@ -774,6 +791,120 @@ class _AssExportScreenState extends State<AssExportScreen> {
         ),
       ],
     );
+  }
+
+  /// Texts such as the title and the artist, apart from the lyrics.
+  Widget _buildSongInfoSection() {
+    final items = _pageState._songInfo;
+    return _buildSection(
+      title: context.l10n.songInfo,
+      children: [
+        _buildSwitchSetting(
+          icon: Icons.info_outline,
+          title: context.l10n.showSongInfo,
+          value: _pageState._showSongInfo,
+          onChanged: (value) =>
+              setState(() => _pageState._showSongInfo = value),
+        ),
+        if (_pageState._showSongInfo) ...[
+          for (final (index, item) in items.indexed) ...[
+            _buildDivider(),
+            _buildSettingTile(
+              icon: Icons.title,
+              title: item.text.split('\n').join(' '),
+              subtitle: _songInfoSummary(item),
+              warning: item.missingFont == null
+                  ? null
+                  : context.l10n.fontMissing(
+                      item.missingFont!.label,
+                      context.l10n.sameFontAsLyrics,
+                    ),
+              trailing: IconButton(
+                onPressed: () => setState(() => items.removeAt(index)),
+                icon: const Icon(Icons.delete_outline),
+                tooltip: context.l10n.delete,
+              ),
+              onTap: () => _editSongInfo(index),
+            ),
+          ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: FilledButton.tonalIcon(
+              onPressed: () => _editSongInfo(null),
+              icon: const Icon(Icons.add),
+              label: Text(context.l10n.addSongInfo),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  String _songInfoSummary(SongInfoItem item) {
+    final l10n = context.l10n;
+    final start = item.start;
+    final end = item.end;
+    final time = start == null && end == null
+        ? l10n.songInfoAlways
+        : '${start == null ? l10n.songInfoFromStart : LyricTimeTag.formatDuration(start)}'
+              ' 〜 '
+              '${end == null ? l10n.songInfoUntilEnd : LyricTimeTag.formatDuration(end)}';
+    return '${_songInfoPositionLabel(l10n, item.position)} · $time';
+  }
+
+  /// Edits an item, or a new one if [index] is null.
+  Future<void> _editSongInfo(int? index) async {
+    _commitSingerNames();
+    final items = _pageState._songInfo;
+    // Most items look alike, so a new one takes after the last.
+    final initial = index != null
+        ? items[index].copy()
+        : items.isEmpty
+        ? SongInfoItem()
+        : (items.last.copy()..text = '');
+    final others = [
+      for (final (at, item) in items.indexed)
+        if (at != index) item,
+    ];
+    final result = await showDialog<SongInfoItem>(
+      context: context,
+      builder: (context) => _SongInfoDialog(
+        item: initial,
+        isNew: index == null,
+        // In the order of the page, which decides who moves for whom.
+        arrange: (edited) =>
+            [...others]..insert(index ?? others.length, edited),
+        previewSettings: (items) => _getCurrentSettings(songInfo: items),
+        chooseFont: _chooseSongInfoFont,
+        buildColorRow: (label, value, onChanged) =>
+            _buildSingerDialogColorSetting(
+              label: label,
+              value: value,
+              setDialogState: (change) => change(),
+              onChanged: onChanged,
+            ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (index == null) {
+        items.add(result);
+      } else {
+        items[index] = result;
+      }
+    });
+  }
+
+  /// Null when nothing was chosen; a null font is that of the lyrics.
+  Future<({FontFaceSelection? font})?> _chooseSongInfoFont(
+    FontFaceSelection? current,
+  ) async {
+    final choice = await _pickFont(
+      title: context.l10n.chooseFont,
+      selected: current,
+      inheritLabel: context.l10n.sameFontAsLyrics,
+    );
+    return choice == null ? null : (font: choice.selection);
   }
 
   /// How singers are marked besides their colors.
@@ -2151,7 +2282,10 @@ class _AssExportScreenState extends State<AssExportScreen> {
 
   /// [forStylePreview] keeps the icons even when they are not shown, as the
   /// text style dialog has its own switch for them.
-  AssExportSettings _getCurrentSettings({bool forStylePreview = false}) {
+  AssExportSettings _getCurrentSettings({
+    bool forStylePreview = false,
+    List<SongInfoItem>? songInfo,
+  }) {
     return AssExportSettings(
       fontName: _fontName,
       customFontPath: _customFontPath,
@@ -2190,6 +2324,9 @@ class _AssExportScreenState extends State<AssExportScreen> {
           : const {},
       blurLevel: _blurLevel,
       resolutionHeight: _resolutionHeight,
+      songInfo:
+          songInfo ??
+          (_pageState._showSongInfo ? List.of(_pageState._songInfo) : const []),
     );
   }
 
@@ -2367,6 +2504,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
         fontFilePath: settings.customFontPath,
         faceIndex: settings.fontFaceIndex,
         latinFont: settings.latinFont,
+        otherFonts: settings.songInfoFonts,
       );
       fontSandboxDir = await fontService.getSandboxFontsDir();
 
@@ -2415,17 +2553,48 @@ class _AssExportScreenState extends State<AssExportScreen> {
   }
 
   Future<void> _showFontLibraryPicker({bool latin = false}) async {
+    final selected = await _pickFont(
+      title: latin ? context.l10n.latinLyricsFont : context.l10n.chooseFont,
+      selected: latin
+          ? _pageState._latinFont
+          : FontFaceSelection(
+              path: _customFontPath,
+              faceIndex: _fontFaceIndex,
+              displayName: _fontDisplayName,
+              styleName: _fontStyleName,
+            ),
+      inheritLabel: latin ? context.l10n.useJapaneseLyricsFont : null,
+      canManage: widget.onManageFonts != null,
+    );
+    if (!mounted || selected == null) return;
+    if (selected.openManager) {
+      widget.onManageFonts?.call();
+    } else if (latin) {
+      setState(() => _pageState.applyLatinFontSelection(selected.selection));
+    } else if (selected.useBuiltIn) {
+      _selectBundledFont();
+    } else if (selected.asset != null && selected.faceIndex != null) {
+      await _selectLibraryFont(selected.asset!, selected.faceIndex!);
+    }
+  }
+
+  /// Lets the user choose a font. With an [inheritLabel] they may also leave
+  /// the choice to another font, which is a null [selected].
+  Future<_FontLibraryChoice?> _pickFont({
+    required String title,
+    required FontFaceSelection? selected,
+    String? inheritLabel,
+    bool canManage = false,
+  }) async {
     await widget.fontLibrary.refresh();
-    if (!mounted) return;
-    final latinFont = _pageState._latinFont;
-    final selectedPath = latin ? latinFont?.path : _customFontPath;
-    final selectedFaceIndex = latin ? latinFont?.faceIndex : _fontFaceIndex;
+    if (!mounted) return null;
+    final inherits = inheritLabel != null;
     final fontChoices = <_FontLibraryChoice>[
       for (final asset in widget.fontLibrary.assets)
         for (final face in asset.faces)
           _FontLibraryChoice.asset(asset, face.index),
     ];
-    final selected = await showModalBottomSheet<_FontLibraryChoice>(
+    return showModalBottomSheet<_FontLibraryChoice>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -2439,8 +2608,8 @@ class _AssExportScreenState extends State<AssExportScreen> {
             children: [
               _buildSheetHeader(
                 context,
-                latin ? context.l10n.latinLyricsFont : context.l10n.chooseFont,
-                action: widget.onManageFonts == null
+                title,
+                action: !canManage
                     ? null
                     : IconButton(
                         onPressed: () => Navigator.pop(
@@ -2456,25 +2625,25 @@ class _AssExportScreenState extends State<AssExportScreen> {
                   shrinkWrap: true,
                   padding: const EdgeInsets.only(bottom: 16),
                   itemCount:
-                      (latin ? 2 : 1) +
+                      (inherits ? 2 : 1) +
                       fontChoices.length +
                       (fontChoices.isEmpty ? 1 : 0),
                   itemBuilder: (context, index) {
                     final theme = Theme.of(context);
                     final titleStyle = theme.textTheme.titleMedium;
-                    if (latin && index == 0) {
+                    if (inherits && index == 0) {
                       return _buildSheetOption(
                         context,
                         icon: Icons.link,
-                        title: context.l10n.useJapaneseLyricsFont,
-                        selected: latinFont == null,
+                        title: inheritLabel,
+                        selected: selected == null,
                         onTap: () => Navigator.pop(
                           context,
                           const _FontLibraryChoice.usePrimary(),
                         ),
                       );
                     }
-                    if (latin) index--;
+                    if (inherits) index--;
                     if (index == 0) {
                       return _buildSheetOption(
                         context,
@@ -2484,8 +2653,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
                           style: titleStyle?.copyWith(fontFamily: 'KosugiMaru'),
                         ),
                         subtitle: 'Regular',
-                        selected:
-                            selectedPath == null && selectedFaceIndex == 0,
+                        selected: selected != null && selected.path == null,
                         onTap: () => Navigator.pop(
                           context,
                           const _FontLibraryChoice.builtIn(),
@@ -2522,8 +2690,8 @@ class _AssExportScreenState extends State<AssExportScreen> {
                       ),
                       subtitle: face.styleLabel,
                       selected:
-                          selectedPath == asset.path &&
-                          selectedFaceIndex == face.index,
+                          selected?.path == asset.path &&
+                          selected?.faceIndex == face.index,
                       onTap: () => Navigator.pop(context, choice),
                     );
                   },
@@ -2534,35 +2702,6 @@ class _AssExportScreenState extends State<AssExportScreen> {
         ),
       ),
     );
-    if (!mounted || selected == null) return;
-    if (selected.openManager) {
-      widget.onManageFonts?.call();
-    } else if (latin) {
-      final asset = selected.asset;
-      final face = asset?.faces.firstWhere(
-        (item) => item.index == selected.faceIndex,
-      );
-      final selection = switch (face) {
-        final chosen? => FontFaceSelection(
-          path: asset!.path,
-          faceIndex: chosen.index,
-          displayName: chosen.familyLabel,
-          styleName: chosen.styleLabel,
-        ),
-        null when selected.useBuiltIn => const FontFaceSelection(
-          path: null,
-          faceIndex: 0,
-          displayName: FontService.bundledFontFamily,
-          styleName: 'Regular',
-        ),
-        null => null,
-      };
-      setState(() => _pageState.applyLatinFontSelection(selection));
-    } else if (selected.useBuiltIn) {
-      _selectBundledFont();
-    } else if (selected.asset != null && selected.faceIndex != null) {
-      await _selectLibraryFont(selected.asset!, selected.faceIndex!);
-    }
   }
 
   Future<void> _selectLibraryFont(FontLibraryAsset asset, int faceIndex) async {

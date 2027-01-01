@@ -41,6 +41,7 @@ The interface is available in Japanese and Simplified Chinese.
 
 - Assign singer colors and avatars, and store reusable color presets. Edit palettes as Markdown or import colors from NicoKaraMaker3 projects.
 - Choose separate fonts for Latin text and Japanese lyrics, with controls for furigana size, outlines, spacing, and line fades.
+- Show song information such as the title and artist in a corner of the screen, for the whole video or part of it. Each item has its own position, font, and colors. This is off by default.
 - Use **Escape Pod** in the About dialog to export or restore a ZIP of fonts, singer avatars, and color presets.
 
 Use the [online Markdown style editor](https://scheme.suisei.eu.org/) to edit singer palettes in your browser.

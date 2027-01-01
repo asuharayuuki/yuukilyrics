@@ -78,6 +78,7 @@ class FontService {
     String? fontFilePath,
     int faceIndex = 0,
     FontFaceSelection? latinFont,
+    List<FontFaceSelection> otherFonts = const [],
   }) async {
     final face = await loadSelectedFace(
       fontFilePath: fontFilePath,
@@ -96,6 +97,21 @@ class FontService {
     sandboxFontPath = await _writeStandaloneFace(sandboxDir, face);
     if (latinFace != null) {
       await _writeStandaloneFace(sandboxDir, latinFace, prefix: 'latin-');
+    }
+    final written = {
+      (fontFilePath, faceIndex),
+      if (latinFont != null) (latinFont.path, latinFont.faceIndex),
+    };
+    for (final font in otherFonts) {
+      if (!written.add((font.path, font.faceIndex))) continue;
+      await _writeStandaloneFace(
+        sandboxDir,
+        await loadSelectedFace(
+          fontFilePath: font.path,
+          faceIndex: font.faceIndex,
+        ),
+        prefix: 'other${written.length}-',
+      );
     }
     extractedFontName = face.info.assFontName;
     return extractedFontName!;

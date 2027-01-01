@@ -80,6 +80,44 @@ effects:
   fadeLyricLines: true
   interludeSeconds: 20
   showSingerMarkers: true
+songInfo:
+  shown: true
+  items:
+    - text: "曲名\\n\\"歌手\\""
+      position: "bottomRight"
+      horizontalMargin: 80
+      verticalMargin: 70
+      start: "00:01:50"
+      end: "01:02:03"
+      font:
+        family: "Title Font"
+        style: "Bold"
+        fileName: "Title.otf"
+      fontSize: 55
+      bold: false
+      italic: true
+      outlineWidth: 2
+      decorationWidth: 9
+      colors:
+        text: "#101112/#202122"
+        outline: "#303132"
+        decoration: "#404142"
+    - text: "39"
+      position: "topCenter"
+      horizontalMargin: 0
+      verticalMargin: 0
+      start: null
+      end: null
+      font: null
+      fontSize: 10
+      bold: true
+      italic: false
+      outlineWidth: 0
+      decorationWidth: 0
+      colors:
+        text: "#505152"
+        outline: "#606162"
+        decoration: "#707172"
 ---
 ''';
 const _lyrics = '[1|00:05:00]あ[1]い[10|00:07:00]\n\n---\n  "x": - #\t\n\n';
@@ -196,6 +234,7 @@ void main() {
       expect(state.missingFonts, [
         'Kosugi Maru · Regular',
         'Some Latin · Bold',
+        'Title Font · Bold',
       ]);
       expect(state.missingIcons(icons), ['別のアイコン']);
       expect(export(state), _project);
@@ -203,7 +242,7 @@ void main() {
       await addFont();
       await addIcon('別のアイコン');
       state.resolveFonts(fonts);
-      expect(state.missingFonts, ['Some Latin · Bold']);
+      expect(state.missingFonts, ['Some Latin · Bold', 'Title Font · Bold']);
       expect(state.missingIcons(icons), isEmpty);
       expect(export(state), _project);
     });
@@ -213,13 +252,24 @@ void main() {
       final state = open(_project)
         ..applyProject(ProjectFile.decode(untouched).settings, fonts);
       expect(state.missingFonts, isEmpty);
-      expect(state.hasSingers, isFalse);
+      expect(state.hasContents, isFalse);
       expect(export(state), untouched);
 
       state
         ..applyProject(ProjectFile.decode(_project).settings, fonts)
         ..applyProject(const ProjectSection({}), fonts);
       expect(export(state), untouched);
+    });
+
+    test('song information alone counts as contents', () {
+      final state = open(
+        '---\nformat: yuukilyrics-project\nversion: 1\n'
+        'songInfo:\n  items:\n    - text: "曲名"\n      fontSize: 9000\n---\n',
+      );
+      expect(state.hasContents, isTrue);
+      final text = export(state);
+      expect(text, contains('songInfo:\n  shown: false\n'));
+      expect(text, contains('fontSize: 40'));
     });
 
     test('unusable values give way to the defaults', () {
@@ -266,7 +316,7 @@ void main() {
 
         await addFont();
         state.resolveFonts(fonts);
-        expect(state.missingFonts, ['Some Latin · Bold']);
+        expect(state.missingFonts, ['Some Latin · Bold', 'Title Font · Bold']);
       },
     );
   });
@@ -342,7 +392,11 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('アイコンが見つかりません：別のアイコン'), findsOneWidget);
-      expect(find.byIcon(Icons.warning_amber_rounded), findsNWidgets(3));
+      expect(
+        find.text('「Title Font · Bold」が見つかりません（代用：歌詞と同じフォント）'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.warning_amber_rounded), findsNWidgets(4));
 
       await tester.tap(find.byIcon(Icons.download));
       await settle(tester);
@@ -358,7 +412,7 @@ void main() {
       await tester.runAsync(addFont);
       await settle(tester);
       expect(find.textContaining('「Kosugi Maru'), findsNothing);
-      expect(state.missingFonts, ['Some Latin · Bold']);
+      expect(state.missingFonts, ['Some Latin · Bold', 'Title Font · Bold']);
     });
 
     testWidgets('choosing a font settles the warning', (tester) async {
@@ -368,7 +422,7 @@ void main() {
       await settle(tester);
       await tester.tap(find.text('Kosugi Maru').last);
       await settle(tester);
-      expect(state.missingFonts, ['Some Latin · Bold']);
+      expect(state.missingFonts, ['Some Latin · Bold', 'Title Font · Bold']);
     });
 
     testWidgets('a project opened over it renames no singers', (tester) async {

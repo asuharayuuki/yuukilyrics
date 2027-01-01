@@ -356,7 +356,7 @@ class _MainScreenState extends State<MainScreen> {
       final project = ProjectFile.decode(text);
       final hasContents =
           _lyricsState.rawText.trim().isNotEmpty ||
-          _assExportPageState.hasSingers;
+          _assExportPageState.hasContents;
       if (hasContents &&
           !await _confirmReplacing(l10n.replaceWithProjectBody)) {
         return;
@@ -956,6 +956,7 @@ class _MainScreenState extends State<MainScreen> {
           fontFilePath: settings.customFontPath,
           faceIndex: settings.fontFaceIndex,
           latinFont: settings.latinFont,
+          otherFonts: settings.songInfoFonts,
         );
       } catch (e) {
         debugPrint('Failed to prepare selected font: $e');

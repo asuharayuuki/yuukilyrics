@@ -2086,6 +2086,162 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'アイコンが見つかりません：{names}'**
   String singerIconsMissing(Object names);
+
+  /// No description provided for @songInfo.
+  ///
+  /// In ja, this message translates to:
+  /// **'曲情報'**
+  String get songInfo;
+
+  /// No description provided for @showSongInfo.
+  ///
+  /// In ja, this message translates to:
+  /// **'曲情報を表示'**
+  String get showSongInfo;
+
+  /// No description provided for @addSongInfo.
+  ///
+  /// In ja, this message translates to:
+  /// **'項目を追加'**
+  String get addSongInfo;
+
+  /// No description provided for @editSongInfo.
+  ///
+  /// In ja, this message translates to:
+  /// **'項目を編集'**
+  String get editSongInfo;
+
+  /// No description provided for @songInfoText.
+  ///
+  /// In ja, this message translates to:
+  /// **'表示する文字'**
+  String get songInfoText;
+
+  /// No description provided for @songInfoTextHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'例：曲名、アーティスト名'**
+  String get songInfoTextHint;
+
+  /// No description provided for @songInfoPosition.
+  ///
+  /// In ja, this message translates to:
+  /// **'表示位置'**
+  String get songInfoPosition;
+
+  /// No description provided for @positionTopLeft.
+  ///
+  /// In ja, this message translates to:
+  /// **'左上'**
+  String get positionTopLeft;
+
+  /// No description provided for @positionTopCenter.
+  ///
+  /// In ja, this message translates to:
+  /// **'中央上'**
+  String get positionTopCenter;
+
+  /// No description provided for @positionTopRight.
+  ///
+  /// In ja, this message translates to:
+  /// **'右上'**
+  String get positionTopRight;
+
+  /// No description provided for @positionBottomLeft.
+  ///
+  /// In ja, this message translates to:
+  /// **'左下'**
+  String get positionBottomLeft;
+
+  /// No description provided for @positionBottomCenter.
+  ///
+  /// In ja, this message translates to:
+  /// **'中央下'**
+  String get positionBottomCenter;
+
+  /// No description provided for @positionBottomRight.
+  ///
+  /// In ja, this message translates to:
+  /// **'右下'**
+  String get positionBottomRight;
+
+  /// No description provided for @verticalMargin.
+  ///
+  /// In ja, this message translates to:
+  /// **'上下余白'**
+  String get verticalMargin;
+
+  /// No description provided for @songInfoTime.
+  ///
+  /// In ja, this message translates to:
+  /// **'表示する時間帯'**
+  String get songInfoTime;
+
+  /// No description provided for @songInfoStart.
+  ///
+  /// In ja, this message translates to:
+  /// **'開始'**
+  String get songInfoStart;
+
+  /// No description provided for @songInfoEnd.
+  ///
+  /// In ja, this message translates to:
+  /// **'終了'**
+  String get songInfoEnd;
+
+  /// No description provided for @songInfoFromStart.
+  ///
+  /// In ja, this message translates to:
+  /// **'最初'**
+  String get songInfoFromStart;
+
+  /// No description provided for @songInfoUntilEnd.
+  ///
+  /// In ja, this message translates to:
+  /// **'最後'**
+  String get songInfoUntilEnd;
+
+  /// No description provided for @songInfoAlways.
+  ///
+  /// In ja, this message translates to:
+  /// **'常に表示'**
+  String get songInfoAlways;
+
+  /// No description provided for @songInfoTimeHelp.
+  ///
+  /// In ja, this message translates to:
+  /// **'「分:秒:1/100 秒」で入力します（例：00:12:50）。空欄にすると、動画の最初から、または最後まで表示します。'**
+  String get songInfoTimeHelp;
+
+  /// No description provided for @songInfoTimeInvalid.
+  ///
+  /// In ja, this message translates to:
+  /// **'00:12:50 の形式で入力してください'**
+  String get songInfoTimeInvalid;
+
+  /// No description provided for @songInfoEndTooEarly.
+  ///
+  /// In ja, this message translates to:
+  /// **'開始より後にしてください'**
+  String get songInfoEndTooEarly;
+
+  /// No description provided for @songInfoFont.
+  ///
+  /// In ja, this message translates to:
+  /// **'フォント'**
+  String get songInfoFont;
+
+  /// No description provided for @sameFontAsLyrics.
+  ///
+  /// In ja, this message translates to:
+  /// **'歌詞と同じフォント'**
+  String get sameFontAsLyrics;
+
+  /// No description provided for @italic.
+  ///
+  /// In ja, this message translates to:
+  /// **'斜体'**
+  String get italic;
 }
 
 class _AppLocalizationsDelegate

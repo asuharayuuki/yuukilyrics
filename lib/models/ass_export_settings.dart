@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart' show Color;
 
 import 'font_library_asset.dart';
+import 'song_info_item.dart';
 
 // Settings and color types shared by the ASS export screen and the ASS
 // exporter. Kept free of UI code so services can depend on them.
@@ -183,6 +184,9 @@ class AssExportSettings {
   final int blurLevel;
   final int resolutionHeight;
 
+  /// Empty when no song information is shown.
+  final List<SongInfoItem> songInfo;
+
   AssExportSettings({
     required this.fontName,
     this.customFontPath,
@@ -219,5 +223,11 @@ class AssExportSettings {
     this.singerAvatarPaths = const {},
     required this.blurLevel,
     required this.resolutionHeight,
+    this.songInfo = const [],
   });
+
+  /// Fonts that only the song information uses.
+  List<FontFaceSelection> get songInfoFonts => [
+    for (final item in songInfo) ?item.font,
+  ];
 }
