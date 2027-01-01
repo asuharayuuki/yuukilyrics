@@ -121,4 +121,23 @@ void main() {
     expect(wipes.first.$2, closeTo(960, 1));
     expect(wipes.last.$2, greaterThan(990));
   });
+
+  test('a joined character without a reading waits for its check', () async {
+    final events = await export(
+      '{永遠|[2|00:10:00]と[00:11:00]わ＋[1|00:12:00]}[10|00:13:00]',
+    );
+    expect(endOf(events, '遠'), '0:00:13.20');
+    // Shown from 7 s on, and swept in three parts.
+    final sweep = events.lastWhere((line) => line.endsWith('}遠'));
+    final wipes = [
+      for (final match in RegExp(
+        r'\\t\((\d+),(\d+),\\clip\([\d.]+,[\d.]+,([\d.]+),',
+      ).allMatches(sweep))
+        if (int.parse(match[2]!) - int.parse(match[1]!) > 1)
+          (int.parse(match[2]!), double.parse(match[3]!)),
+    ];
+    expect(wipes.map((wipe) => wipe.$1), [4000, 5000, 6000]);
+    expect(wipes[1].$2, greaterThan(wipes[0].$2));
+    expect(wipes[2].$2, greaterThan(wipes[1].$2));
+  });
 }

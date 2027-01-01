@@ -328,6 +328,9 @@ void _writeLine(
           double totalLogicalW = 0;
           for (var chunk in chunks) {
             String text = chunk['text'] as String;
+            // A check without a reading of its own still sweeps a part of
+            // the base, as wide as one character.
+            if (text.isEmpty) text = '＋';
             double chunkLogicalW = 0;
             for (final char in text.characters) {
               if (char == '＋') {
