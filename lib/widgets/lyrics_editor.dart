@@ -48,6 +48,24 @@ class CharCell {
     this.endTime,
     this.colorMarker,
   }) : nodeEndIndex = nodeEndIndex ?? nodeIndex;
+
+  CharCell withTimes({required Duration start, required Duration end}) =>
+      CharCell(
+        text: text,
+        ruby: ruby,
+        lineIndex: lineIndex,
+        nodeIndex: nodeIndex,
+        nodeEndIndex: nodeEndIndex,
+        tagNodeIndex: tagNodeIndex,
+        charOffset: charOffset,
+        startTimes: startTimes,
+        slotTargets: slotTargets,
+        karaokeStartTime: start,
+        hasEndTag: hasEndTag,
+        isEndTagUntagged: isEndTagUntagged,
+        endTime: end,
+        colorMarker: colorMarker,
+      );
 }
 
 class _ColoredTextSegment {
@@ -1300,111 +1318,69 @@ class _LyricsEditorState extends State<LyricsEditor> {
       }
     }
 
-    // Post-pass: fill in endTime for cells that don't have it
-    // endTime = startTime of the next cell that has a startTime
-    for (int i = 0; i < cells.length; i++) {
-      if (cells[i].startTimes.isNotEmpty && cells[i].endTime == null) {
-        // Find next cell with a startTime
-        Duration? nextStart;
-        for (int j = i + 1; j < cells.length; j++) {
-          if (cells[j].startTimes.isNotEmpty &&
-              cells[j].startTimes.first != null) {
-            nextStart = cells[j].startTimes.first;
-            break;
-          }
-          // Also check if any cell between has an endTime (Tag-10)
-          if (cells[j].endTime != null) {
-            nextStart = cells[j].endTime;
-            break;
-          }
-        }
-        if (nextStart != null) {
-          cells[i] = CharCell(
-            text: cells[i].text,
-            ruby: cells[i].ruby,
-            lineIndex: cells[i].lineIndex,
-            nodeIndex: cells[i].nodeIndex,
-            nodeEndIndex: cells[i].nodeEndIndex,
-            tagNodeIndex: cells[i].tagNodeIndex,
-            charOffset: cells[i].charOffset,
-            startTimes: cells[i].startTimes,
-            slotTargets: cells[i].slotTargets,
-            karaokeStartTime: cells[i].karaokeStartTime,
-            hasEndTag: cells[i].hasEndTag,
-            isEndTagUntagged: cells[i].isEndTagUntagged,
-            endTime: nextStart,
-            colorMarker: cells[i].colorMarker,
-          );
-        }
-      }
-    }
-
-    // Post-pass 2: for multi-char text nodes without individual times,
-    // interpolate startTime/endTime from the owning cell
-    for (int i = 0; i < cells.length; i++) {
-      if (cells[i].colorMarker == null &&
-          cells[i].startTimes.isEmpty &&
-          i > 0) {
-        // Find the nearest preceding cell with a startTime
-        int prevIdx = i - 1;
-        while (prevIdx >= 0 && cells[prevIdx].startTimes.isEmpty) {
-          prevIdx--;
-        }
-        if (prevIdx >= 0 &&
-            cells[prevIdx].startTimes.isNotEmpty &&
-            cells[prevIdx].startTimes.first != null &&
-            cells[prevIdx].endTime != null &&
-            cells[prevIdx].nodeIndex == cells[i].nodeIndex) {
-          // Count how many chars share this time span
-          int spanStart = prevIdx;
-          int spanEnd = i;
-          while (spanEnd + 1 < cells.length &&
-              cells[spanEnd + 1].startTimes.isEmpty &&
-              cells[spanEnd + 1].nodeIndex == cells[i].nodeIndex) {
-            spanEnd++;
-          }
-          final timedCellIndexes = <int>[
-            for (var index = spanStart; index <= spanEnd; index++)
-              if (cells[index].colorMarker == null) index,
-          ];
-          final totalChars = timedCellIndexes.length;
-          final tStart = cells[spanStart].startTimes.first!;
-          final tEnd = cells[spanStart].endTime!;
-          final spanMs = tEnd.inMilliseconds - tStart.inMilliseconds;
-
-          for (var charIdx = 0; charIdx < timedCellIndexes.length; charIdx++) {
-            final j = timedCellIndexes[charIdx];
-            final cStart = Duration(
-              milliseconds:
-                  tStart.inMilliseconds + (spanMs * charIdx ~/ totalChars),
-            );
-            final cEnd = Duration(
-              milliseconds:
-                  tStart.inMilliseconds +
-                  (spanMs * (charIdx + 1) ~/ totalChars),
-            );
-            cells[j] = CharCell(
-              text: cells[j].text,
-              ruby: cells[j].ruby,
-              lineIndex: cells[j].lineIndex,
-              nodeIndex: cells[j].nodeIndex,
-              nodeEndIndex: cells[j].nodeEndIndex,
-              tagNodeIndex: cells[j].tagNodeIndex,
-              charOffset: cells[j].charOffset,
-              startTimes: cells[j].startTimes,
-              slotTargets: cells[j].slotTargets,
-              karaokeStartTime: cStart,
-              hasEndTag: cells[j].hasEndTag,
-              isEndTagUntagged: cells[j].isEndTagUntagged,
-              endTime: cEnd,
-              colorMarker: cells[j].colorMarker,
-            );
-          }
-        }
-      }
-    }
-
+    _shareTimes(cells);
     return cells;
+  }
+
+  /// Gives timed cells without an end the time of the next tag, and shares
+  /// the time with the cells after them that have no check of their own, such
+  /// as `っ` in `{焦|[2|..]あ[..]せ}っ[1|..]て`. The ASS export does the same.
+  void _shareTimes(List<CharCell> cells) {
+    for (var index = 0; index < cells.length; index++) {
+      final first = cells[index];
+      final start = first.karaokeStartTime;
+      if (start == null) continue;
+
+      var end = first.endTime;
+      for (var next = index + 1; end == null && next < cells.length; next++) {
+        end = cells[next].karaokeStartTime ?? cells[next].endTime;
+      }
+      if (end == null) continue;
+
+      final sharing = [index];
+      for (
+        var next = index + 1;
+        next < cells.length &&
+            !cells[sharing.last].hasEndTag &&
+            cells[next].karaokeStartTime == null &&
+            cells[next].startTimes.isEmpty;
+        next++
+      ) {
+        if (cells[next].colorMarker == null) sharing.add(next);
+      }
+
+      // A ruby lasts at least until its last check. Only what is sung from
+      // then on takes part in the sharing.
+      var time = start;
+      var firstShare = 1.0;
+      final lastCheck = first.startTimes.lastIndexWhere((t) => t != null);
+      if (lastCheck > 0) {
+        final checkTime = first.startTimes[lastCheck]!;
+        if (checkTime > start && checkTime <= end) {
+          time = checkTime;
+          firstShare = 1 - lastCheck / first.startTimes.length;
+        }
+      }
+      final weights = [
+        for (final cell in sharing)
+          cells[cell].text.characters.length * (cell == index ? firstShare : 1),
+      ];
+      final total = weights.fold(0.0, (sum, weight) => sum + weight);
+      final shared = end - time;
+      var sung = 0.0;
+      for (final (position, cell) in sharing.indexed) {
+        sung += weights[position];
+        final cellEnd = position == sharing.length - 1
+            ? end
+            // A ruby may have no characters to be read at all.
+            : time + shared * (total == 0 ? 0 : sung / total);
+        cells[cell] = cells[cell].withTimes(
+          start: position == 0 ? start : cells[sharing[position - 1]].endTime!,
+          end: cellEnd,
+        );
+      }
+      index = sharing.last;
+    }
   }
 
   List<_ColoredTextSegment> _splitColorMarkers(String text) {

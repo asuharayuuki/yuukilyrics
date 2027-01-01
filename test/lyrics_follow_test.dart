@@ -328,14 +328,81 @@ void main() {
     // No overflow where there is hardly any room.
     await pumpLayout(264, height: 280);
   });
+
+  /// How much of [character] is filled: from 0, not begun, to 1, sung.
+  double filled(String character) {
+    final found = find.text(character);
+    final elements = found.evaluate();
+    if (elements.length == 1) {
+      final color = (elements.single.widget as Text).style!.color;
+      final sung = Theme.of(elements.single).colorScheme.primary;
+      return color == sung ? 1 : 0;
+    }
+    final wipe = find.ancestor(of: found.last, matching: find.byType(Align));
+    return (wipe.evaluate().first.widget as Align).widthFactor!;
+  }
+
+  testWidgets('characters without a check are sung with the one before', (
+    tester,
+  ) async {
+    const timed = '[1|00:20:90]て[10|00:21:50]';
+    for (final (lyrics, sungAt) in [
+      // The ruby is sung on for half a character after its second check.
+      ('{焦|[2|00:20:10]あ[00:20:30]せ}っ$timed', 20500),
+      ('{焦|[1|00:20:10]あせ}っ$timed', 20500),
+      ('[1|00:20:10]焦{っ|ッ}$timed', 20500),
+      ('[00:20:10]焦{っ|ッ}$timed', 20500),
+    ]) {
+      await pumpEditor(
+        tester,
+        textOf: (line) => line == 20 ? lyrics : '[1|00:00:00]う',
+      );
+      Future<void> at(int milliseconds) async {
+        player.moveTo(0, milliseconds);
+        await tester.pump();
+      }
+
+      await at(20200);
+      expect(filled('焦'), inExclusiveRange(0, 1), reason: lyrics);
+      expect(filled('っ'), 0, reason: lyrics);
+      await at(sungAt + 20);
+      expect(filled('焦'), 1, reason: lyrics);
+      expect(filled('っ'), inExclusiveRange(0, 1), reason: lyrics);
+      await at(20920);
+      expect(filled('っ'), 1, reason: lyrics);
+      expect(filled('て'), inExclusiveRange(0, 1), reason: lyrics);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('rubies on nothing can be timed', (tester) async {
+    await pumpEditor(
+      tester,
+      textOf: (line) => line == 20 ? '{|[1|00:20:10]あ}{|い}[1|00:20:90]て' : 'う',
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('て'), findsOneWidget);
+  });
+
+  testWidgets('text after a key-up is not sung', (tester) async {
+    await pumpEditor(
+      tester,
+      textOf: (line) =>
+          line == 20 ? '[1|00:20:10]焦[10|00:20:50]っ[1|00:20:90]て' : 'う',
+    );
+    player.moveTo(0, 20700);
+    await tester.pump();
+    expect(filled('焦'), 1);
+    expect(filled('っ'), 0);
+  });
 }
 
 class _FakeMediaPlayer extends ChangeNotifier implements MediaPlayerService {
   bool playing = true;
   Duration _position = Duration.zero;
 
-  void moveTo(int second) {
-    _position = Duration(seconds: second, milliseconds: 100);
+  void moveTo(int second, [int milliseconds = 100]) {
+    _position = Duration(seconds: second, milliseconds: milliseconds);
     notifyListeners();
   }
 
