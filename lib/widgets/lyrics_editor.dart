@@ -1322,6 +1322,15 @@ class _LyricsEditorState extends State<LyricsEditor> {
     return cells;
   }
 
+  static final _halfWidth = RegExp(r'^[\u0000-\u00FF\uFF61-\uFF9F]');
+
+  /// About how wide [text] is, in full-width characters. The ASS export
+  /// shares time by the real width.
+  static double _widthOf(String text) => text.characters.fold(
+    0,
+    (width, character) => width + (_halfWidth.hasMatch(character) ? 0.5 : 1),
+  );
+
   /// Gives timed cells without an end the time of the next tag, and shares
   /// the time with the cells after them that have no check of their own, such
   /// as `っ` in `{焦|[2|..]あ[..]せ}っ[1|..]て`. The ASS export does the same.
@@ -1363,7 +1372,7 @@ class _LyricsEditorState extends State<LyricsEditor> {
       }
       final weights = [
         for (final cell in sharing)
-          cells[cell].text.characters.length * (cell == index ? firstShare : 1),
+          _widthOf(cells[cell].text) * (cell == index ? firstShare : 1),
       ];
       final total = weights.fold(0.0, (sum, weight) => sum + weight);
       final shared = end - time;

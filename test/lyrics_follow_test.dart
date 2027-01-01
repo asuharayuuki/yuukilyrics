@@ -384,6 +384,24 @@ void main() {
     expect(find.text('て'), findsOneWidget);
   });
 
+  testWidgets('a half-width character takes half the time', (tester) async {
+    await pumpEditor(
+      tester,
+      textOf: (line) => line == 20
+          ? '{法|[2|00:20:10]ほ[00:20:40]う}?[10|00:21:40]'
+          : '[1|00:00:00]う',
+    );
+    // From the last check on, half a character and `?` share one second.
+    player.moveTo(0, 20880);
+    await tester.pump();
+    expect(filled('法'), inExclusiveRange(0.9, 1));
+    expect(filled('?'), 0);
+    player.moveTo(0, 21150);
+    await tester.pump();
+    expect(filled('法'), 1);
+    expect(filled('?'), closeTo(0.5, 0.01));
+  });
+
   testWidgets('text after a key-up is not sung', (tester) async {
     await pumpEditor(
       tester,
