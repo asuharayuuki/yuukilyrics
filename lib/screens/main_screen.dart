@@ -9,6 +9,7 @@ import '../services/font_service.dart';
 import '../services/mobile_export_location.dart';
 import '../services/project_file.dart';
 import '../services/text_file_decoder.dart';
+import '../widgets/app_navigation.dart';
 import '../widgets/timeline_waveform.dart';
 import '../widgets/lyrics_editor.dart';
 import '../widgets/plain_lyrics_editor.dart';
@@ -1434,47 +1435,12 @@ class _MainScreenState extends State<MainScreen> {
     if (mounted) Navigator.of(context, rootNavigator: true).pop();
   }
 
-  Widget _buildDrawer(BuildContext context) {
-    return NavigationDrawer(
-      selectedIndex: _selectedPageIndex,
-      onDestinationSelected: (int index) async {
-        if (index == 2) {
-          Navigator.pop(context); // close drawer
-          _showAboutDialog(context);
-        } else {
-          if (_selectedPageIndex == 0 && index != 0 && _mediaPlayer.isPlaying) {
-            await _mediaPlayer.pause();
-            if (!mounted || !context.mounted) return;
-          }
-          setState(() {
-            _selectedPageIndex = index;
-          });
-          Navigator.pop(context); // close drawer
-        }
-      },
-      children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(28, 24, 28, 16),
-          child: Text(
-            'yuukilyrics',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-        ),
-        NavigationDrawerDestination(
-          icon: const Icon(Icons.timer),
-          label: Text(context.l10n.timingEditor),
-        ),
-        NavigationDrawerDestination(
-          icon: const Icon(Icons.movie_creation),
-          label: Text(context.l10n.assExport),
-        ),
-        const Divider(),
-        NavigationDrawerDestination(
-          icon: const Icon(Icons.info_outline),
-          label: Text(context.l10n.aboutApp),
-        ),
-      ],
-    );
+  Future<void> _selectPage(int index) async {
+    if (_selectedPageIndex == 0 && index != 0 && _mediaPlayer.isPlaying) {
+      await _mediaPlayer.pause();
+      if (!mounted) return;
+    }
+    setState(() => _selectedPageIndex = index);
   }
 
   @override
@@ -1483,25 +1449,29 @@ class _MainScreenState extends State<MainScreen> {
     // them in an IndexedStack can produce invalid AXTree reparent updates.
     final content = PageStorage(
       bucket: _pageStorageBucket,
-      child: switch (_selectedPageIndex) {
-        0 => _buildTimingScreen(context),
-        1 => AssExportScreen(
-          // A project replaces what the page has read into its fields.
-          key: ValueKey(_assExportPageState.projectRevision),
-          drawer: _buildDrawer(context),
-          mediaFilePath: _mediaFilePath,
-          document: _lyricsState.document,
-          avatarLibrary: _avatarLibrary,
-          onSingersRenamed: _renameMarkersInLyrics,
-          fontLibrary: _fontLibrary,
-          colorPresetLibrary: _colorPresetLibrary,
-          pageState: _assExportPageState,
-          onManageFonts: _openFontLibrary,
-          onExport: _onExport,
-          onExportVideo: _onExportVideo,
-        ),
-        _ => _buildTimingScreen(context),
-      },
+      child: AppNavigation(
+        selectedPage: _selectedPageIndex,
+        onPageSelected: _selectPage,
+        onAbout: () => _showAboutDialog(context),
+        builder: (context, drawer) => switch (_selectedPageIndex) {
+          1 => AssExportScreen(
+            // A project replaces what the page has read into its fields.
+            key: ValueKey(_assExportPageState.projectRevision),
+            drawer: drawer,
+            mediaFilePath: _mediaFilePath,
+            document: _lyricsState.document,
+            avatarLibrary: _avatarLibrary,
+            onSingersRenamed: _renameMarkersInLyrics,
+            fontLibrary: _fontLibrary,
+            colorPresetLibrary: _colorPresetLibrary,
+            pageState: _assExportPageState,
+            onManageFonts: _openFontLibrary,
+            onExport: _onExport,
+            onExportVideo: _onExportVideo,
+          ),
+          _ => _buildTimingScreen(context, drawer),
+        },
+      ),
     );
 
     if (!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS) {
@@ -1570,11 +1540,11 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Widget _buildTimingScreen(BuildContext context) {
+  Widget _buildTimingScreen(BuildContext context, Widget? drawer) {
     // Read above the Scaffold, which hides the keyboard inset from its body.
     final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
-      drawer: _buildDrawer(context),
+      drawer: drawer,
       appBar: AppBar(
         title: const Text(
           'yuukilyrics',
