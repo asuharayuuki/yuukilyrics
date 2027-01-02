@@ -187,6 +187,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timingEditor => '时间标签编辑';
 
   @override
+  String get timingEditorShort => '时间标签';
+
+  @override
   String get assExport => 'ASS 导出';
 
   @override

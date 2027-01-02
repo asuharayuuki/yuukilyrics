@@ -187,6 +187,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get timingEditor => 'タイムタグ編集';
 
   @override
+  String get timingEditorShort => 'タイムタグ';
+
+  @override
   String get assExport => 'ASS 出力';
 
   @override

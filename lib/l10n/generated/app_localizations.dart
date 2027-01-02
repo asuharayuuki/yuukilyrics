@@ -398,6 +398,12 @@ abstract class AppLocalizations {
   /// **'タイムタグ編集'**
   String get timingEditor;
 
+  /// No description provided for @timingEditorShort.
+  ///
+  /// In ja, this message translates to:
+  /// **'タイムタグ'**
+  String get timingEditorShort;
+
   /// No description provided for @assExport.
   ///
   /// In ja, this message translates to:

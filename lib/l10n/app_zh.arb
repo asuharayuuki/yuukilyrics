@@ -52,6 +52,7 @@
   "exportTimedLyricsDescription": "将正在编辑的歌词保存为 LRC 格式",
   "license": "许可证",
   "timingEditor": "时间标签编辑",
+  "timingEditorShort": "时间标签",
   "assExport": "ASS 导出",
   "singerIconLibrary": "歌手图标库",
   "fontLibrary": "字体库",

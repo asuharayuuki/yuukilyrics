@@ -36,16 +36,19 @@ void main() {
     );
   }
 
-  testWidgets('a large screen has a narrow sidebar and no menu button', (
+  testWidgets('a large screen has a navigation rail and no menu button', (
     tester,
   ) async {
     await pump(tester, const Size(1280, 720));
-    expect(tester.getTopLeft(find.byType(Scaffold)).dx, 56);
-    expect(tester.getSize(find.byType(Scaffold)).width, 1280 - 56);
+    final width = tester.getSize(find.byType(NavigationRail)).width;
+    // 80, or more for the wide letters of the test font.
+    expect(width, inInclusiveRange(80, 100));
+    expect(tester.getTopLeft(find.byType(Scaffold)).dx, width);
+    expect(tester.getSize(find.byType(Scaffold)).width, 1280 - width);
     expect(find.byType(DrawerButton), findsNothing);
 
-    await tester.tap(find.byTooltip('ASS 出力'));
-    await tester.tap(find.byTooltip('タイムタグ編集'));
+    await tester.tap(find.text('ASS 出力'));
+    await tester.tap(find.text('タイムタグ'));
     await tester.tap(find.byTooltip('アプリ情報'));
     expect(opened, ['1', '0', 'about']);
   });
@@ -55,6 +58,7 @@ void main() {
     for (final size in const [Size(400, 860), Size(900, 400)]) {
       await pump(tester, size);
       expect(tester.getSize(find.byType(Scaffold)), size);
+      expect(find.byType(NavigationRail), findsNothing);
       for (final label in ['ASS 出力', 'アプリ情報']) {
         await tester.tap(find.byType(DrawerButton));
         await tester.pumpAndSettle();

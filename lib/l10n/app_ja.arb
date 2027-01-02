@@ -64,6 +64,7 @@
   "exportTimedLyricsDescription": "編集中の歌詞を LRC 形式で保存します",
   "license": "ライセンス",
   "timingEditor": "タイムタグ編集",
+  "timingEditorShort": "タイムタグ",
   "assExport": "ASS 出力",
   "singerIconLibrary": "歌手アイコンライブラリ",
   "fontLibrary": "フォントライブラリ",
