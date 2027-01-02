@@ -437,6 +437,10 @@
   ,"songInfoTimeInvalid": "00:12:50 の形式で入力してください"
   ,"songInfoEndTooEarly": "開始より後にしてください"
   ,"songInfoFont": "フォント"
+  ,"discardChangesTitle": "変更を破棄しますか？"
+  ,"discardChangesBody": "適用していない変更は失われます。"
+  ,"keepEditing": "編集を続ける"
+  ,"discardAction": "破棄"
   ,"sameFontAsLyrics": "歌詞と同じフォント"
   ,"italic": "斜体"
 }

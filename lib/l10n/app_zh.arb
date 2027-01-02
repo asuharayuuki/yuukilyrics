@@ -377,6 +377,10 @@
   ,"songInfoTimeInvalid": "请按 00:12:50 的格式输入"
   ,"songInfoEndTooEarly": "必须晚于开始时间"
   ,"songInfoFont": "字体"
+  ,"discardChangesTitle": "要放弃更改吗？"
+  ,"discardChangesBody": "尚未应用的更改将会丢失。"
+  ,"keepEditing": "继续编辑"
+  ,"discardAction": "放弃"
   ,"sameFontAsLyrics": "与歌词使用相同字体"
   ,"italic": "斜体"
 }

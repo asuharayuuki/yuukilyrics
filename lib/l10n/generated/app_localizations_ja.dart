@@ -1248,6 +1248,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get songInfoFont => 'フォント';
 
   @override
+  String get discardChangesTitle => '変更を破棄しますか？';
+
+  @override
+  String get discardChangesBody => '適用していない変更は失われます。';
+
+  @override
+  String get keepEditing => '編集を続ける';
+
+  @override
+  String get discardAction => '破棄';
+
+  @override
   String get sameFontAsLyrics => '歌詞と同じフォント';
 
   @override

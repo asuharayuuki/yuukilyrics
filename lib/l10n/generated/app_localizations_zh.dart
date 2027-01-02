@@ -1245,6 +1245,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get songInfoFont => '字体';
 
   @override
+  String get discardChangesTitle => '要放弃更改吗？';
+
+  @override
+  String get discardChangesBody => '尚未应用的更改将会丢失。';
+
+  @override
+  String get keepEditing => '继续编辑';
+
+  @override
+  String get discardAction => '放弃';
+
+  @override
   String get sameFontAsLyrics => '与歌词使用相同字体';
 
   @override

@@ -203,20 +203,16 @@ void main() {
     await drag.up();
     await tester.pump(const Duration(seconds: 1));
 
-    // The text style dialog builds eleven sliders while fading in. Opening it
+    // The text style page builds eleven sliders while fading in. Opening it
     // prepares fonts on the file system, so let real time pass.
     await tester.tap(find.text('文字スタイル'));
-    for (
-      var i = 0;
-      i < 20 && find.byType(AlertDialog).evaluate().isEmpty;
-      i++
-    ) {
+    for (var i = 0; i < 20 && find.text('デフォルトに戻す').evaluate().isEmpty; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('デフォルトに戻す'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
 
     expect(_binding.tree.orphans, isEmpty);

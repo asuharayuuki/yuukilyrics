@@ -307,6 +307,8 @@ void main() {
 
     Finder field(String label) => find.widgetWithText(TextField, label);
 
+    final textField = find.widgetWithText(TextField, '例：曲名、アーティスト名');
+
     FilledButton applyButton(WidgetTester tester) =>
         tester.widget(find.widgetWithText(FilledButton, '適用'));
 
@@ -316,6 +318,36 @@ void main() {
       expect(await export(tester), isEmpty);
     });
 
+    testWidgets('the sample is beside the settings on a wide screen', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await tester.tap(find.text('曲情報を表示'));
+      await settle(tester);
+      await tester.tap(find.text('項目を追加'));
+      await settle(tester);
+      await tester.enterText(textField, '曲名');
+      await settle(tester);
+      final sample = find.byType(AspectRatio);
+      expect(
+        tester.getBottomLeft(sample).dy,
+        lessThan(tester.getTopLeft(textField).dy),
+      );
+
+      tester.view.physicalSize = const Size(1280, 720);
+      await settle(tester);
+      expect(
+        tester.getTopRight(sample).dx,
+        lessThan(tester.getTopLeft(textField).dx),
+      );
+      expect(find.text('曲名'), findsOneWidget);
+
+      // The sample must be done with the folder before it is deleted.
+      await tester.tap(find.text('適用'));
+      await settle(tester);
+      await settle(tester);
+    });
+
     testWidgets('adds, edits, hides and removes items', (tester) async {
       await pumpPage(tester);
       await tester.tap(find.text('曲情報を表示'));
@@ -323,8 +355,11 @@ void main() {
 
       await tester.tap(find.text('項目を追加'));
       await settle(tester);
+      // A page of its own, with the way back in its bar.
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(BackButton), findsOneWidget);
       expect(applyButton(tester).onPressed, isNull);
-      await tester.enterText(field('表示する文字'), '曲名');
+      await tester.enterText(textField, '曲名');
       await tester.enterText(field('終了'), '12');
       await settle(tester);
       expect(find.text('00:12:50 の形式で入力してください'), findsOneWidget);
@@ -346,7 +381,7 @@ void main() {
       // A second item looks like the first.
       await tester.tap(find.text('項目を追加'));
       await settle(tester);
-      await tester.enterText(field('表示する文字'), '歌手名');
+      await tester.enterText(textField, '歌手名');
       await settle(tester);
       await tester.tap(find.text('適用'));
       await settle(tester);
@@ -356,12 +391,26 @@ void main() {
       expect([for (final item in items) item.isItalic], [true, true]);
       expect(items.last.end, const Duration(milliseconds: 12500));
 
-      // Changes that are not applied are lost.
+      // Going back loses changes, but not without asking.
       await tester.tap(find.text('曲名'));
       await settle(tester);
-      await tester.enterText(field('表示する文字'), '別の曲');
-      await tester.tap(find.text('キャンセル'));
+      await tester.tap(find.byType(BackButton));
       await settle(tester);
+      expect(textField, findsNothing);
+      await tester.tap(find.text('曲名'));
+      await settle(tester);
+      await tester.enterText(textField, '別の曲');
+      await settle(tester);
+      await tester.tap(find.byType(BackButton));
+      await settle(tester);
+      await tester.tap(find.text('編集を続ける'));
+      await settle(tester);
+      expect(find.text('別の曲'), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await settle(tester);
+      await tester.tap(find.text('破棄'));
+      await settle(tester);
+      expect(textField, findsNothing);
       expect(find.text('曲名'), findsOneWidget);
 
       await tester.tap(find.byTooltip('削除').last);

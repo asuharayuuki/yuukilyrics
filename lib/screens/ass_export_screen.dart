@@ -48,12 +48,13 @@ import '../widgets/saved_color_presets_dialog.dart';
 import '../widgets/overlay_portal_semantics.dart';
 
 part 'ass_export/page_state.dart';
+part 'ass_export/setting_rows.dart';
 part 'ass_export/singer_color_import.dart';
 part 'ass_export/singer_icon_sheet.dart';
 part 'ass_export/line_alignment_dialog.dart';
 part 'ass_export/ass_preview_pane.dart';
-part 'ass_export/typography_dialog.dart';
-part 'ass_export/song_info_dialog.dart';
+part 'ass_export/typography_page.dart';
+part 'ass_export/song_info_page.dart';
 part 'ass_export/color_picker_dialog.dart';
 
 class _FontLibraryChoice {
@@ -132,7 +133,7 @@ class AssExportScreen extends StatefulWidget {
   State<AssExportScreen> createState() => _AssExportScreenState();
 }
 
-class _AssExportScreenState extends State<AssExportScreen> {
+class _AssExportScreenState extends State<AssExportScreen> with _SettingRows {
   static const Map<SingerColorPreset, _SingerColorPalette> _singerColorPresets =
       {
         SingerColorPreset.blue: _SingerColorPalette(
@@ -528,44 +529,6 @@ class _AssExportScreenState extends State<AssExportScreen> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Layout primitives
-  //
-  // Every setting on this page is built from the same pieces so that insets,
-  // type scale and icon placement line up: a section header, a tonal card,
-  // and Material 3 list rows ([icon] title / supporting text [trailing]).
-  // Controls that need more room (sliders, text fields, menus) sit below
-  // their row, indented to the title's start edge.
-  // ---------------------------------------------------------------------------
-
-  /// Start edge of row text: 16 (row inset) + 24 (icon) + 16 (gap).
-  static const double _rowTextInset = 56;
-
-  /// End edge of row content, matching the Material 3 list item spec.
-  static const double _rowEndInset = 24;
-
-  static const double _cardRadius = 24;
-
-  /// Page width from which the sections stand in two columns.
-  static const double _twoColumnWidth = 1000;
-
-  /// Radius of surfaces nested in a card (card radius minus its 8 px inset).
-  static const double _innerRadius = 16;
-
-  InputDecorationTheme get _fieldDecorationTheme => InputDecorationTheme(
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-  );
-
-  Widget _buildColumn(List<Widget> sections) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final (index, section) in sections.indexed) ...[
-        if (index > 0) const SizedBox(height: 24),
-        section,
-      ],
-    ],
-  );
-
   Widget _buildColorSection() {
     return _buildSection(
       title: context.l10n.colors,
@@ -711,7 +674,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
             _letterSpacingLabel(_letterSpacingStep),
             _outlineWidth.toInt(),
           ),
-          onTap: _showTypographySettingsDialog,
+          onTap: _openTypographySettings,
         ),
         _buildDivider(),
         _buildSwitchSetting(
@@ -866,23 +829,18 @@ class _AssExportScreenState extends State<AssExportScreen> {
       for (final (at, item) in items.indexed)
         if (at != index) item,
     ];
-    final result = await showDialog<SongInfoItem>(
-      context: context,
-      builder: (context) => _SongInfoDialog(
-        item: initial,
-        isNew: index == null,
-        // In the order of the page, which decides who moves for whom.
-        arrange: (edited) =>
-            [...others]..insert(index ?? others.length, edited),
-        previewSettings: (items) => _getCurrentSettings(songInfo: items),
-        chooseFont: _chooseSongInfoFont,
-        buildColorRow: (label, value, onChanged) =>
-            _buildSingerDialogColorSetting(
-              label: label,
-              value: value,
-              setDialogState: (change) => change(),
-              onChanged: onChanged,
-            ),
+    final result = await Navigator.of(context).push<SongInfoItem>(
+      MaterialPageRoute(
+        builder: (context) => _SongInfoPage(
+          item: initial,
+          isNew: index == null,
+          // In the order of the page, which decides who moves for whom.
+          arrange: (edited) =>
+              [...others]..insert(index ?? others.length, edited),
+          previewSettings: (items) => _getCurrentSettings(songInfo: items),
+          chooseFont: _chooseSongInfoFont,
+          chooseColor: (value, title) => _showColorPicker(value, title: title),
+        ),
       ),
     );
     if (result == null || !mounted) return;
@@ -1014,96 +972,6 @@ class _AssExportScreenState extends State<AssExportScreen> {
     );
   }
 
-  Widget _buildSection({
-    required String title,
-    required List<Widget> children,
-    EdgeInsetsGeometry contentPadding = const EdgeInsets.symmetric(vertical: 8),
-  }) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Text(
-            title,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: theme.colorScheme.primary,
-            ),
-          ),
-        ),
-        Card(
-          elevation: 0,
-          margin: EdgeInsets.zero,
-          color: theme.colorScheme.surfaceContainerLow,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(_cardRadius),
-          ),
-          child: Padding(
-            padding: contentPadding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// A Material 3 list row. Rows with [onTap] and no other trailing widget
-  /// get a chevron. [below] holds a control that needs the full row width.
-  /// A [warning] takes the place of [subtitle].
-  Widget _buildSettingTile({
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    String? warning,
-    Widget? trailing,
-    VoidCallback? onTap,
-    Widget? below,
-  }) {
-    final theme = Theme.of(context);
-    final tile = ListTile(
-      leading: warning == null
-          ? Icon(icon)
-          : Icon(Icons.warning_amber_rounded, color: theme.colorScheme.error),
-      title: Text(title),
-      subtitle: warning != null
-          ? Text(warning, style: TextStyle(color: theme.colorScheme.error))
-          : subtitle == null
-          ? null
-          : Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing:
-          trailing ??
-          (onTap == null
-              ? null
-              : Icon(
-                  Icons.chevron_right,
-                  color: theme.colorScheme.onSurfaceVariant,
-                )),
-      onTap: onTap,
-    );
-    if (below == null) return tile;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        tile,
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            _rowTextInset,
-            0,
-            _rowEndInset,
-            12,
-          ),
-          child: below,
-        ),
-      ],
-    );
-  }
-
   Widget _buildPagingPicker() {
     return _buildSettingTile(
       icon: Icons.view_agenda_outlined,
@@ -1207,66 +1075,6 @@ class _AssExportScreenState extends State<AssExportScreen> {
           );
         },
       ),
-    );
-  }
-
-  Widget _buildSliderSetting({
-    required IconData icon,
-    required String title,
-    required String valueLabel,
-    required double value,
-    required double min,
-    required double max,
-    required int divisions,
-    required ValueChanged<double> onChanged,
-  }) {
-    final theme = Theme.of(context);
-    return _buildSettingTile(
-      icon: icon,
-      title: title,
-      trailing: Text(
-        valueLabel,
-        style: theme.textTheme.labelLarge?.copyWith(
-          color: theme.colorScheme.primary,
-        ),
-      ),
-      below: OverlayPortalSemanticsBoundary(
-        child: Slider(
-          value: value,
-          min: min,
-          max: max,
-          divisions: divisions,
-          label: valueLabel,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          onChanged: onChanged,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSwitchSetting({
-    required IconData icon,
-    required String title,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return SwitchListTile(
-      secondary: Icon(icon),
-      title: Text(title),
-      value: value,
-      onChanged: onChanged,
-    );
-  }
-
-  /// Inset to the row text so dividers group rows rather than slice the card.
-  Widget _buildDivider() {
-    return Divider(
-      height: 1,
-      indent: _rowTextInset,
-      endIndent: _rowEndInset,
-      color: Theme.of(
-        context,
-      ).colorScheme.outlineVariant.withValues(alpha: 0.5),
     );
   }
 
@@ -2209,7 +2017,7 @@ class _AssExportScreenState extends State<AssExportScreen> {
     );
   }
 
-  Future<void> _showTypographySettingsDialog() async {
+  Future<void> _openTypographySettings() async {
     _commitSingerNames();
     await widget.avatarLibrary.refresh();
     if (!mounted) return;
@@ -2234,24 +2042,25 @@ class _AssExportScreenState extends State<AssExportScreen> {
     }
     if (!mounted) return;
 
-    final result = await showDialog<_TypographySettingsValue>(
-      context: context,
-      builder: (context) => _TypographySettingsDialog(
-        initialValue: _TypographySettingsValue(
-          fontSize: _fontSize,
-          letterSpacingStep: _letterSpacingStep,
-          decorationWidth: _outlineWidth,
-          fontOutlineWidth: _fontOutlineWidth,
-          rubyFontSize: _rubyFontSize,
-          rubyOutlineWidth: _rubyOutlineWidth,
-          rubyBaseGap: _rubyBaseGap,
-          lineSpacing: _lineSpacing,
-          lyricsBottomMargin: _lyricsBottomMargin,
-          singerAvatarSize: _singerAvatarSize,
-          singerAvatarGap: _singerAvatarGap,
+    final result = await Navigator.of(context).push<_TypographySettingsValue>(
+      MaterialPageRoute(
+        builder: (context) => _TypographySettingsPage(
+          initialValue: _TypographySettingsValue(
+            fontSize: _fontSize,
+            letterSpacingStep: _letterSpacingStep,
+            decorationWidth: _outlineWidth,
+            fontOutlineWidth: _fontOutlineWidth,
+            rubyFontSize: _rubyFontSize,
+            rubyOutlineWidth: _rubyOutlineWidth,
+            rubyBaseGap: _rubyBaseGap,
+            lineSpacing: _lineSpacing,
+            lyricsBottomMargin: _lyricsBottomMargin,
+            singerAvatarSize: _singerAvatarSize,
+            singerAvatarGap: _singerAvatarGap,
+          ),
+          baseSettings: _getCurrentSettings(forStylePreview: true),
+          fontSandboxDir: fontSandboxDir,
         ),
-        baseSettings: _getCurrentSettings(forStylePreview: true),
-        fontSandboxDir: fontSandboxDir,
       ),
     );
     if (result == null || !mounted) return;
@@ -2836,13 +2645,6 @@ class _AssExportScreenState extends State<AssExportScreen> {
       child: isDefault ? InkWell(onTap: onTap, child: content) : content,
     );
   }
-
-  PreviewColorValue _previewColorValue(AssColorValue value) =>
-      PreviewColorValue(
-        color0: value.color0,
-        color100: value.color100,
-        isGradient: value.isGradient,
-      );
 
   List<Color> _currentSingerPresetColors() {
     final colors = <Color>[];

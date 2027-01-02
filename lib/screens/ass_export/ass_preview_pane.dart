@@ -1,9 +1,8 @@
 part of '../ass_export_screen.dart';
 
-// What the dialogs with a rendered sample share: the sample itself and the
-// groups of sliders under it.
+// The rendered sample of a settings page, and the page around it.
 
-/// Renders the sample of a dialog whenever its settings change.
+/// Renders the sample whenever the settings change.
 mixin _AssPreviewState<T extends StatefulWidget> on State<T> {
   Timer? _previewDebounce;
   Uint8List? _previewImage;
@@ -165,107 +164,141 @@ mixin _AssPreviewState<T extends StatefulWidget> on State<T> {
   }
 }
 
-TextStyle? _groupTitleStyle(BuildContext context) {
-  final theme = Theme.of(context);
-  return theme.textTheme.titleSmall?.copyWith(
-    fontWeight: FontWeight.w600,
-    color: theme.colorScheme.primary,
-  );
-}
-
-/// A titled group of rows, styled like the export page's sections.
-class _DialogGroup extends StatelessWidget {
+/// A page of settings with a sample of them. The changes take effect when they
+/// are applied, and going back without that asks first.
+class _SampledSettingsPage extends StatefulWidget {
   final String title;
-  final List<Widget> children;
+  final bool isChanged;
 
-  const _DialogGroup(this.title, this.children);
+  /// Null while the settings cannot be applied.
+  final VoidCallback? onApply;
+  final Widget sample;
+  final Widget settings;
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 20, bottom: 4),
-          child: Text(title, style: _groupTitleStyle(context)),
-        ),
-        ...children,
-      ],
-    );
-  }
-}
-
-/// One setting: label and current value on a line, the slider below.
-/// [trailing] sits after the value (the "auto" chip for optional values);
-/// a [derived] value is shown muted, since the app chose it.
-class _DialogSlider extends StatelessWidget {
-  final String label;
-  final String valueLabel;
-  final double value;
-  final double min;
-  final double max;
-  final int divisions;
-  final ValueChanged<double> onChanged;
-  final Widget? trailing;
-  final bool derived;
-
-  const _DialogSlider({
-    required this.label,
-    required this.valueLabel,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.divisions,
-    required this.onChanged,
-    this.trailing,
-    this.derived = false,
+  const _SampledSettingsPage({
+    required this.title,
+    required this.isChanged,
+    required this.onApply,
+    required this.sample,
+    required this.settings,
   });
 
   @override
+  State<_SampledSettingsPage> createState() => _SampledSettingsPageState();
+}
+
+class _SampledSettingsPageState extends State<_SampledSettingsPage> {
+  /// Keeps the fields and the place scrolled to when the layout changes.
+  final _settingsKey = GlobalKey();
+
+  Future<void> _confirmDiscarding() async {
+    final l10n = context.l10n;
+    final isConfirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.discardChangesTitle),
+        content: Text(l10n.discardChangesBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n.keepEditing),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.discardAction),
+          ),
+        ],
+      ),
+    );
+    if (isConfirmed == true && mounted) Navigator.pop(context);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          height: 40,
+    return PopScope<Object?>(
+      canPop: !widget.isChanged,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmDiscarding();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.title),
+          centerTitle: false,
+          actions: [
+            FilledButton(
+              onPressed: widget.onApply,
+              child: Text(context.l10n.apply),
+            ),
+            const SizedBox(width: 16),
+          ],
+        ),
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: LayoutBuilder(builder: _buildBody),
+        ),
+      ),
+    );
+  }
+
+  /// The sample stays in sight: beside the settings on a wide screen, above
+  /// them on others.
+  Widget _buildBody(BuildContext context, BoxConstraints constraints) {
+    final screen = MediaQuery.sizeOf(context);
+    final isWide = constraints.maxWidth >= 720 && screen.width > screen.height;
+    final padding = constraints.maxWidth < 600 ? 16.0 : 32.0;
+    final settings = SingleChildScrollView(
+      key: _settingsKey,
+      padding: EdgeInsets.fromLTRB(
+        isWide ? 12 : padding,
+        8,
+        padding,
+        40 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: widget.settings,
+        ),
+      ),
+    );
+
+    if (isWide) {
+      return Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1240),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyLarge,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(padding, 8, 12, 16),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: widget.sample,
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
-              Text(
-                valueLabel,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: derived
-                      ? theme.colorScheme.onSurfaceVariant
-                      : theme.colorScheme.primary,
-                ),
-              ),
-              if (trailing case final trailing?) ...[
-                const SizedBox(width: 8),
-                trailing,
-              ],
+              Expanded(child: settings),
             ],
           ),
         ),
-        OverlayPortalSemanticsBoundary(
-          child: Slider(
-            value: value.clamp(min, max),
-            min: min,
-            max: max,
-            divisions: divisions,
-            label: valueLabel,
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            onChanged: onChanged,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // A low window must leave room for the settings.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.4),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(padding, 8, padding, 8),
+            child: Center(heightFactor: 1, child: widget.sample),
           ),
         ),
+        Expanded(child: settings),
       ],
     );
   }

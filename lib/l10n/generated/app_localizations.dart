@@ -2237,6 +2237,30 @@ abstract class AppLocalizations {
   /// **'フォント'**
   String get songInfoFont;
 
+  /// No description provided for @discardChangesTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'変更を破棄しますか？'**
+  String get discardChangesTitle;
+
+  /// No description provided for @discardChangesBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'適用していない変更は失われます。'**
+  String get discardChangesBody;
+
+  /// No description provided for @keepEditing.
+  ///
+  /// In ja, this message translates to:
+  /// **'編集を続ける'**
+  String get keepEditing;
+
+  /// No description provided for @discardAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'破棄'**
+  String get discardAction;
+
   /// No description provided for @sameFontAsLyrics.
   ///
   /// In ja, this message translates to:
